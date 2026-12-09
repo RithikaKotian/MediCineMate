@@ -1,0 +1,148 @@
+{% extends "base.html" %}
+{% block title %}Settings - MedicineMate{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Settings</h1>
+    <p class="subtitle">Manage profile, mobile number, and family alert devices.</p>
+  </div>
+  <a href="{{ url_for('caregiver.dashboard') }}" class="btn btn-secondary">Dashboard</a>
+</div>
+
+<div class="grid-2">
+  <div class="card">
+    <h2>Family Member Profile</h2>
+    <form method="post" action="{{ url_for('auth.settings') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="action" value="profile">
+      <div class="form-group">
+        <label for="name">Full Name</label>
+        <input type="text" id="name" name="name" class="form-control" value="{{ current_caregiver.name }}" required>
+      </div>
+      <div class="form-group">
+        <label for="email">Email</label>
+        <input type="email" id="email" class="form-control" value="{{ current_caregiver.email }}" disabled>
+      </div>
+      <div class="form-group">
+        <label for="phone">Mobile Number</label>
+        <input type="tel" id="phone" name="phone" class="form-control"
+               placeholder="9876543210 or +919876543210"
+               value="{{ current_caregiver.phone or '' }}">
+      </div>
+      <button type="submit" class="btn btn-primary">Save Profile</button>
+    </form>
+
+    <hr style="border: none; border-top: 1px solid var(--border); margin: 1.5rem 0;">
+
+    <h3>Change Password</h3>
+    <form method="post" action="{{ url_for('auth.settings') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="action" value="password">
+      <div class="form-group">
+        <label for="current_password">Current Password</label>
+        <input type="password" id="current_password" name="current_password" class="form-control" required>
+      </div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label for="new_password">New Password</label>
+          <input type="password" id="new_password" name="new_password" class="form-control" minlength="6" required>
+        </div>
+        <div class="form-group">
+          <label for="confirm_password">Confirm New Password</label>
+          <input type="password" id="confirm_password" name="confirm_password" class="form-control" minlength="6" required>
+        </div>
+      </div>
+      <button type="submit" class="btn btn-outline">Update Password</button>
+    </form>
+  </div>
+
+  <div>
+    <div class="card">
+      <h2>Family Alert Notifications</h2>
+      <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 1rem;">
+        <span class="badge {{ 'badge-online' if push_subs|length > 0 else 'badge-warning' }}">
+          {{ 'Browser Alerts Active (' ~ push_subs|length ~ ')' if push_subs|length > 0 else 'Browser Alerts Not Enabled' }}
+        </span>
+        <span class="badge {{ 'badge-online' if sms_configured else 'badge-muted' }}">
+          {{ 'Optional SMS Gateway Connected' if sms_configured else 'Optional SMS Off' }}
+        </span>
+      </div>
+
+      <div class="btn-group" style="margin-bottom: 0.75rem;">
+        <button type="button" class="btn btn-primary"
+                onclick="enableCaregiverPush({{ vapid_public_key | tojson }}, {{ csrf_token() | tojson }})">
+          Enable Alerts on This Browser
+        </button>
+        <form method="post" action="{{ url_for('auth.test_caregiver_alert') }}" style="display: inline;">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="btn btn-outline">Send Test Alert</button>
+        </form>
+      </div>
+      <div id="caregiver-push-status" class="form-help" style="font-weight: 600;"></div>
+
+      {% if push_subs %}
+        <div class="table-wrap" style="margin-top: 1rem;">
+          <table>
+            <thead>
+              <tr>
+                <th>Device</th>
+                <th>Registered</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for s in push_subs %}
+                <tr>
+                  <td>{{ s.device_label or 'Browser Device' }}</td>
+                  <td>{{ format_dt(s.created_at) }}</td>
+                  <td style="text-align: right;">
+                    <button type="button" class="btn btn-danger btn-sm"
+                            onclick="removeCaregiverSubscription({{ s.id }}, {{ csrf_token() | tojson }})">
+                      Remove
+                    </button>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% endif %}
+    </div>
+
+    <div class="card">
+      <h2>Recent Notification Deliveries</h2>
+      {% if deliveries %}
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>Recipient</th>
+                <th>Channel</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for d in deliveries %}
+                <tr>
+                  <td>{{ format_dt(d.created_at) }}</td>
+                  <td>{{ d.recipient_name }}</td>
+                  <td><span class="badge badge-muted">{{ d.channel|upper }}</span></td>
+                  <td>
+                    <span class="badge {{ 'badge-online' if d.success else 'badge-warning' }}" title="{{ d.detail }}">
+                      {{ d.status_label }}
+                    </span>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p class="subtitle">No notifications sent yet.</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

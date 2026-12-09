@@ -1,0 +1,292 @@
+{% extends "base.html" %}
+{% block title %}Medicines - MedicineMate{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Medicines{{ ' — ' + selected_elder.name if selected_elder else '' }}</h1>
+    <p class="subtitle">Manage schedules, dosages, and estimated stock</p>
+  </div>
+  <div class="btn-group">
+    {% if selected_elder %}
+      <a href="{{ url_for('caregiver.medicines_page') }}" class="btn btn-outline">All Elderly People</a>
+      {% if selected_elder.device_type != 'basic_phone' %}<a href="{{ url_for('caregiver.device_setup', elderly_user_id=selected_elder.id) }}" class="btn btn-outline">Device Setup</a>{% endif %}
+    {% endif %}
+    <a href="{{ url_for('caregiver.dashboard') }}" class="btn btn-secondary">Dashboard</a>
+  </div>
+</div>
+
+{% if not elders %}
+  <div class="card">
+    <p class="subtitle">Add an elderly person first before adding medicines.</p>
+    <a href="{{ url_for('caregiver.elderly_new') }}" class="btn btn-primary">+ Add Elderly Person</a>
+  </div>
+{% else %}
+  <div class="card" style="padding: 0.9rem 1.25rem;">
+    <form method="get" action="{{ url_for('caregiver.medicines_page') }}" style="display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
+      <label for="filter-elder" style="font-weight: 600;">Filter by Member:</label>
+      <select id="filter-elder" name="elderly_user_id" class="form-control" style="max-width: 260px;" onchange="this.form.submit()">
+        <option value="">All Members</option>
+        {% for e in elders %}
+          <option value="{{ e.id }}" {{ 'selected' if selected_elder and selected_elder.id == e.id else '' }}>{{ e.name }}</option>
+        {% endfor %}
+      </select>
+    </form>
+  </div>
+
+  <div class="card">
+    <h2>Add Medicine</h2>
+    <form method="post" action="{{ url_for('caregiver.medicine_add') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="form-grid">
+        <div class="form-group">
+          <label for="elderly_user_id">Elderly Person</label>
+          <select id="elderly_user_id" name="elderly_user_id" class="form-control" required>
+            {% for e in elders %}
+              <option value="{{ e.id }}" {{ 'selected' if selected_elder and selected_elder.id == e.id else '' }}>{{ e.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="name">Medicine Name</label>
+          <input type="text" id="name" name="name" class="form-control" required placeholder="e.g. Metformin 500mg">
+        </div>
+        <div class="form-group">
+          <label for="label">Category</label>
+          <select id="label" name="label" class="form-control" required>
+            {% for lbl in valid_labels %}
+              <option value="{{ lbl }}">{{ lbl }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="scheduled_time">Scheduled Time</label>
+          <input type="time" id="scheduled_time" name="scheduled_time" class="form-control" required value="08:00">
+        </div>
+        <div class="form-group">
+          <label for="dosage_info">Dosage</label>
+          <input type="text" id="dosage_info" name="dosage_info" class="form-control" value="1 tablet" placeholder="e.g. 1 tablet">
+        </div>
+        <div class="form-group">
+          <label for="tablets_per_dose">Units Deducted Per Dose</label>
+          <input type="number" id="tablets_per_dose" name="tablets_per_dose" class="form-control" min="1" max="20" value="1" required>
+        </div>
+        <div class="form-group">
+          <label for="instruction">Instructions (optional)</label>
+          <input type="text" id="instruction" name="instruction" class="form-control" placeholder="e.g. after breakfast">
+        </div>
+        <div class="form-group">
+          <label for="stock_count">Available Stock (optional)</label>
+          <input type="number" id="stock_count" name="stock_count" class="form-control" min="0" max="5000" placeholder="e.g. 30">
+        </div>
+        <div class="form-group">
+          <label for="low_stock_threshold">Low-Stock Threshold</label>
+          <input type="number" id="low_stock_threshold" name="low_stock_threshold" class="form-control" min="1" max="500" value="5" required>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>Days of Week</label>
+        <div class="checkbox-row">
+          {% for d_val, d_name in day_labels %}
+            <label class="checkbox-pill">
+              <input type="checkbox" name="days_of_week" value="{{ d_val }}" checked>
+              <span>{{ d_name }}</span>
+            </label>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="checkbox-pill">
+          <input type="checkbox" name="active" checked>
+          <span>Active</span>
+        </label>
+      </div>
+
+      <button type="submit" class="btn btn-primary">Save Medicine</button>
+    </form>
+  </div>
+
+  <div class="card">
+    <h2>Scheduled Medicines</h2>
+    {% if medicines %}
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              {% if not selected_elder %}<th>Member</th>{% endif %}
+              <th>Time</th>
+              <th>Medicine &amp; Dosage</th>
+              <th>Days</th>
+              <th>Estimated Stock</th>
+              <th>Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for m in medicines %}
+              <tr>
+                {% if not selected_elder %}<td>{{ m.elderly_name }}</td>{% endif %}
+                <td>
+                  <strong>{{ format_time_12h(m.scheduled_time) }}</strong>
+                  <div class="subtitle" style="font-size: 0.8rem;">{{ m.label }}</div>
+                </td>
+                <td>
+                  <strong>{{ m.name }}</strong> ({{ m.dosage_info }})
+                  {% if m.instruction %}
+                    <div class="subtitle" style="font-size: 0.82rem;">{{ m.instruction }}</div>
+                  {% endif %}
+                </td>
+                <td>{{ m.days_text }}</td>
+                <td>
+                  {% if m.stock_count is not none %}
+                    <strong>{{ m.stock_count }}</strong> left (est.)
+                    {% if m.days_left is not none %}
+                      <span class="badge {{ 'badge-warning' if m.is_low_stock else 'badge-muted' }}">~{{ m.days_left }}d</span>
+                    {% endif %}
+                  {% else %}
+                    <span class="subtitle">Not tracked</span>
+                  {% endif %}
+                </td>
+                <td>
+                  <span class="badge {{ 'badge-online' if m.active else 'badge-muted' }}">
+                    {{ 'Active' if m.active else 'Inactive' }}
+                  </span>
+                </td>
+                <td>
+                  <div class="btn-group">
+                    <form method="post" action="{{ url_for('caregiver.medicine_toggle', med_id=m.id) }}" style="display: inline;">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                      <button type="submit" class="btn btn-outline btn-sm">
+                        {{ 'Deactivate' if m.active else 'Activate' }}
+                      </button>
+                    </form>
+                    <button type="button" class="btn btn-success btn-sm" onclick="toggleInlineForm('refill-med-{{ m.id }}')">Refill</button>
+                    <button type="button" class="btn btn-outline btn-sm" onclick="toggleInlineForm('edit-med-{{ m.id }}')">Edit</button>
+                    <form method="post" action="{{ url_for('caregiver.medicine_delete', med_id=m.id) }}"
+                          onsubmit="return confirm('Delete {{ m.name }}?');" style="display: inline;">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                      <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+                    </form>
+                  </div>
+                </td>
+              </tr>
+              <tr id="refill-med-{{ m.id }}" style="display: none; background: #f0fdf4;">
+                <td colspan="{{ 6 if selected_elder else 7 }}">
+                  <form method="post" action="{{ url_for('caregiver.medicine_refill', med_id=m.id) }}" style="display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <label style="font-weight: 600;">Add stock to {{ m.name }}:</label>
+                    <input type="number" name="refill_amount" class="form-control" style="width: 120px;" min="1" max="2000" value="30" required>
+                    <button type="submit" class="btn btn-success btn-sm">Confirm Refill</button>
+                  </form>
+                </td>
+              </tr>
+              <tr id="edit-med-{{ m.id }}" style="display: none; background: var(--surface-alt);">
+                <td colspan="{{ 6 if selected_elder else 7 }}">
+                  <form method="post" action="{{ url_for('caregiver.medicine_edit', med_id=m.id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <div class="form-grid">
+                      <div class="form-group">
+                        <label>Medicine Name</label>
+                        <input type="text" name="name" class="form-control" value="{{ m.name }}" required>
+                      </div>
+                      <div class="form-group">
+                        <label>Category</label>
+                        <select name="label" class="form-control">
+                          {% for lbl in valid_labels %}
+                            <option value="{{ lbl }}" {{ 'selected' if m.label == lbl else '' }}>{{ lbl }}</option>
+                          {% endfor %}
+                        </select>
+                      </div>
+                      <div class="form-group">
+                        <label>Scheduled Time</label>
+                        <input type="time" name="scheduled_time" class="form-control" value="{{ m.scheduled_time }}" required>
+                      </div>
+                      <div class="form-group">
+                        <label>Dosage</label>
+                        <input type="text" name="dosage_info" class="form-control" value="{{ m.dosage_info }}" required>
+                      </div>
+                      <div class="form-group">
+                        <label>Units / Dose</label>
+                        <input type="number" name="tablets_per_dose" class="form-control" min="1" max="20" value="{{ m.tablets_per_dose }}" required>
+                      </div>
+                      <div class="form-group">
+                        <label>Instructions</label>
+                        <input type="text" name="instruction" class="form-control" value="{{ m.instruction or '' }}">
+                      </div>
+                      <div class="form-group">
+                        <label>Available Stock</label>
+                        <input type="number" name="stock_count" class="form-control" min="0" max="5000" value="{{ m.stock_count if m.stock_count is not none else '' }}">
+                      </div>
+                      <div class="form-group">
+                        <label>Low-Stock Threshold</label>
+                        <input type="number" name="low_stock_threshold" class="form-control" min="1" max="500" value="{{ m.low_stock_threshold }}" required>
+                      </div>
+                    </div>
+                    <div class="form-group">
+                      <div class="checkbox-row">
+                        {% for d_val, d_name in day_labels %}
+                          <label class="checkbox-pill">
+                            <input type="checkbox" name="days_of_week" value="{{ d_val }}" {{ 'checked' if d_val in m.days_list else '' }}>
+                            <span>{{ d_name }}</span>
+                          </label>
+                        {% endfor %}
+                      </div>
+                    </div>
+                    <div class="form-group">
+                      <label class="checkbox-pill">
+                        <input type="checkbox" name="active" {{ 'checked' if m.active else '' }}>
+                        <span>Active</span>
+                      </label>
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-sm">Update Medicine</button>
+                  </form>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="subtitle">No medicines added yet.</p>
+    {% endif %}
+  </div>
+
+  {% if stock_tx %}
+    <div class="card">
+      <h2>Recent Stock History (Estimates)</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Time</th>
+              <th>Member</th>
+              <th>Medicine</th>
+              <th>Change</th>
+              <th>Stock</th>
+              <th>Note</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for tx in stock_tx %}
+              <tr>
+                <td>{{ format_dt(tx.created_at) }}</td>
+                <td>{{ tx.elderly_name }}</td>
+                <td>{{ tx.medicine_name }}</td>
+                <td>
+                  <span class="badge {{ 'badge-online' if tx.quantity_change > 0 else 'badge-muted' }}">
+                    {{ '+' if tx.quantity_change > 0 else '' }}{{ tx.quantity_change }}
+                  </span>
+                </td>
+                <td>{{ tx.stock_before }} → <strong>{{ tx.stock_after }}</strong></td>
+                <td>{{ tx.note or tx.transaction_type }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  {% endif %}
+{% endif %}
+{% endblock %}

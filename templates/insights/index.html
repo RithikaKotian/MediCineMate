@@ -1,0 +1,227 @@
+{% extends "base.html" %}
+{% block title %}Insights - MedicineMate{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Insights</h1>
+    <p class="subtitle">Reminder adherence statistics and trends</p>
+  </div>
+  <a href="{{ url_for('caregiver.dashboard') }}" class="btn btn-secondary">Dashboard</a>
+</div>
+
+{% if not elders %}
+  <div class="card">
+    <p class="subtitle">Add an elderly person first to view reminder insights.</p>
+  </div>
+{% else %}
+  <div class="card" style="padding: 0.9rem 1.25rem;">
+    <form method="get" action="{{ url_for('caregiver.insights') }}" style="display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
+      <label for="elderly_user_id" style="font-weight: 600;">Elderly Person:</label>
+      <select id="elderly_user_id" name="elderly_user_id" class="form-control" style="max-width: 280px;" onchange="this.form.submit()">
+        {% for e in elders %}
+          <option value="{{ e.id }}" {{ 'selected' if selected_elder and selected_elder.id == e.id else '' }}>{{ e.name }}</option>
+        {% endfor %}
+      </select>
+    </form>
+  </div>
+
+  {% if analysis %}
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-label">Completed Reminders</div>
+        <div class="stat-value">{{ analysis.summary.total }}</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Confirmation Rate</div>
+        <div class="stat-value success">{{ analysis.summary.confirmation_rate }}%</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Missed Reminders</div>
+        <div class="stat-value danger">{{ analysis.summary.missed }}</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Average Snoozes</div>
+        <div class="stat-value">{{ analysis.summary.avg_snooze }}</div>
+      </div>
+    </div>
+
+    {% if analysis.recurring_patterns %}
+      <div class="alert alert-warning">
+        <strong>Pattern Notice:</strong>
+        <ul style="margin: 0.35rem 0 0 1.2rem;">
+          {% for p in analysis.recurring_patterns %}
+            <li>{{ p.message }}</li>
+          {% endfor %}
+        </ul>
+      </div>
+    {% endif %}
+
+    {% if analysis.has_data %}
+      <div class="grid-3">
+        <div class="card">
+          <h2>Confirmed vs Missed</h2>
+          <canvas id="confirmChart" height="200"></canvas>
+        </div>
+        <div class="card">
+          <h2>Missed Rate by Time Slot</h2>
+          <canvas id="slotChart" height="200"></canvas>
+        </div>
+        <div class="card">
+          <h2>14-Day Reminder Trend</h2>
+          <canvas id="trendChart" height="200"></canvas>
+        </div>
+      </div>
+    {% endif %}
+
+    <div class="grid-2">
+      <div class="card">
+        <h2>Time Slot Breakdown</h2>
+        {% if analysis.has_data %}
+          {% for row in analysis.by_slot %}
+            <div class="bar-row">
+              <span><strong>{{ row.slot }}</strong></span>
+              <div class="bar-track">
+                <div class="bar-fill {{ 'high-risk' if row.missed_rate >= 40 else '' }}" style="width: {{ row.missed_rate }}%;"></div>
+              </div>
+              <span>{{ row.missed_rate }}% ({{ row.missed }}/{{ row.total }})</span>
+            </div>
+          {% endfor %}
+        {% else %}
+          <p class="subtitle">No completed reminders yet.</p>
+        {% endif %}
+      </div>
+
+      <div class="card">
+        <h2>Risk Forecast &amp; Suggestions</h2>
+        {% if analysis.ml.available %}
+          <p class="subtitle" style="margin-bottom: 0.75rem;">
+            Highest-risk slot today:
+            <span class="badge badge-offline">{{ analysis.ml.highest_risk_slot }} ({{ analysis.ml.highest_risk_probability }}%)</span>
+          </p>
+          {% for slot, prob in analysis.ml.slot_probabilities.items() %}
+            <div class="bar-row">
+              <span><strong>{{ slot }}</strong></span>
+              <div class="bar-track">
+                <div class="bar-fill {{ 'high-risk' if prob >= 50 else '' }}" style="width: {{ prob }}%;"></div>
+              </div>
+              <span>{{ prob }}%</span>
+            </div>
+          {% endfor %}
+        {% else %}
+          <p class="subtitle">{{ analysis.ml.message }} ({{ analysis.ml.completed_count }} / {{ analysis.ml.required_count }})</p>
+        {% endif %}
+
+        <h3 style="margin-top: 1rem;">Suggestions</h3>
+        <ul style="padding-left: 1.2rem; margin-bottom: 0;">
+          {% for s in analysis.suggestions %}
+            <li style="margin-bottom: 0.35rem;">{{ s }}</li>
+          {% endfor %}
+        </ul>
+      </div>
+    </div>
+
+    {% if analysis.has_data %}
+      <div class="card">
+        <h2>Day-of-Week Breakdown</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Day</th>
+                <th>Total</th>
+                <th>Confirmed</th>
+                <th>Missed</th>
+                <th>Missed Rate</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for d in analysis.by_day %}
+                <tr>
+                  <td><strong>{{ d.day }}</strong></td>
+                  <td>{{ d.total }}</td>
+                  <td>{{ d.confirmed }}</td>
+                  <td>{{ d.missed }}</td>
+                  <td>
+                    <span class="badge {{ 'badge-offline' if d.missed_rate >= 40 and d.total > 0 else 'badge-muted' }}">{{ d.missed_rate }}%</span>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    {% endif %}
+  {% endif %}
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+{% if analysis and analysis.has_data %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script>
+  (function () {
+    if (typeof Chart === "undefined") return;
+
+    var confirmCtx = document.getElementById("confirmChart");
+    if (confirmCtx) {
+      new Chart(confirmCtx, {
+        type: "doughnut",
+        data: {
+          labels: ["Confirmed", "Missed"],
+          datasets: [{
+            data: [{{ analysis.summary.confirmed }}, {{ analysis.summary.missed }}],
+            backgroundColor: ["#15803d", "#b91c1c"]
+          }]
+        },
+        options: { responsive: true }
+      });
+    }
+
+    var slotCtx = document.getElementById("slotChart");
+    if (slotCtx) {
+      var slotLabels = {{ analysis.by_slot | map(attribute='slot') | list | tojson }};
+      var slotValues = {{ analysis.by_slot | map(attribute='missed_rate') | list | tojson }};
+      new Chart(slotCtx, {
+        type: "bar",
+        data: {
+          labels: slotLabels,
+          datasets: [{
+            label: "Missed Rate (%)",
+            data: slotValues,
+            backgroundColor: slotValues.map(function (v) { return v >= 40 ? "#b91c1c" : "#0f766e"; }),
+            borderRadius: 6
+          }]
+        },
+        options: {
+          responsive: true,
+          scales: { y: { beginAtZero: true, max: 100 } },
+          plugins: { legend: { display: false } }
+        }
+      });
+    }
+
+    var trendCtx = document.getElementById("trendChart");
+    if (trendCtx) {
+      var trendLabels = {{ analysis.weekly_trend | map(attribute='label') | list | tojson }};
+      var trendConf = {{ analysis.weekly_trend | map(attribute='confirmed') | list | tojson }};
+      var trendMiss = {{ analysis.weekly_trend | map(attribute='missed') | list | tojson }};
+      new Chart(trendCtx, {
+        type: "line",
+        data: {
+          labels: trendLabels,
+          datasets: [
+            { label: "Confirmed", data: trendConf, borderColor: "#15803d", tension: 0.25 },
+            { label: "Missed", data: trendMiss, borderColor: "#b91c1c", tension: 0.25 }
+          ]
+        },
+        options: {
+          responsive: true,
+          scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
+        }
+      });
+    }
+  })();
+</script>
+{% endif %}
+{% endblock %}

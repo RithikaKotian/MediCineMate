@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Family Alert - MedicineMate{% endblock %}
+
+{% block content %}
+<div class="auth-wrap" style="max-width: 540px;">
+  <div class="card">
+    <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.75rem;">
+      <h1 style="margin: 0; font-size: 1.35rem;">Family Care Alert</h1>
+      {% if alert.alert_status == 'acknowledged' %}
+        <span class="badge badge-online">Acknowledged</span>
+      {% elif alert.alert_status == 'handled' %}
+        <span class="badge badge-muted">Handled</span>
+      {% elif alert.alert_status == 'escalated' %}
+        <span class="badge badge-offline">Escalated</span>
+      {% else %}
+        <span class="badge badge-warning">Pending</span>
+      {% endif %}
+    </div>
+
+    <p style="font-size: 1.05rem; font-weight: 600; margin-bottom: 0.5rem;">{{ alert.elderly_name }}</p>
+    <p style="margin-top: 0;">{{ alert.message }}</p>
+    <p class="subtitle" style="font-size: 0.85rem;">Raised: {{ format_dt(alert.created_at) }}</p>
+
+    {% if alert.acknowledged_at %}
+      <div class="alert alert-success" style="margin-top: 1rem;">
+        Acknowledged by <strong>{{ alert.acknowledged_by }}</strong> at {{ format_dt(alert.acknowledged_at) }}.
+        Further escalation has been stopped.
+      </div>
+    {% elif alert.alert_status != 'handled' %}
+      <form method="post" action="{{ url_for('elder.family_alert_token_ack', ack_token=alert.ack_token) }}" style="margin-top: 1.25rem;">
+        <div class="form-group">
+          <label for="responder_name">Your Name</label>
+          <input type="text" id="responder_name" name="responder_name" class="form-control"
+                 placeholder="e.g. {{ alert.caregiver_name }}" value="{{ alert.caregiver_name }}">
+        </div>
+        <button type="submit" class="btn btn-primary" style="width: 100%; padding: 0.75rem;">
+          I Will Check
+        </button>
+      </form>
+    {% endif %}
+
+    <p class="subtitle" style="font-size: 0.8rem; margin-top: 1rem;">
+      Note: Acknowledgement confirms a family member is checking in; it does not verify that medicine was taken.
+    </p>
+  </div>
+</div>
+{% endblock %}

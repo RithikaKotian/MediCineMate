@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}MedicineMate{% endblock %}</title>
+  <link rel="manifest" href="/manifest.json">
+  <link rel="icon" type="image/png" href="/static/icons/icon-192.png">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  {% block head_extra %}{% endblock %}
+</head>
+<body>
+  <nav class="navbar">
+    <div class="nav-inner">
+      <a class="brand" href="{{ url_for('caregiver.dashboard') if current_caregiver else url_for('auth.login') }}">
+        <span class="brand-mark">+</span>
+        <span>MedicineMate</span>
+      </a>
+      <button type="button" class="nav-toggle" id="nav-toggle" aria-label="Toggle navigation">Menu</button>
+      <div class="nav-links" id="nav-links">
+        {% if current_caregiver %}
+          <a href="{{ url_for('caregiver.dashboard') }}" class="{{ 'active' if request.endpoint == 'caregiver.dashboard' else '' }}">Dashboard</a>
+          <a href="{{ url_for('caregiver.family_list') }}" class="{{ 'active' if request.endpoint in ('caregiver.family_list', 'caregiver.elderly_new', 'caregiver.elderly_edit', 'caregiver.contacts_page', 'caregiver.device_setup') else '' }}">Elderly People</a>
+          <a href="{{ url_for('caregiver.medicines_page') }}" class="{{ 'active' if request.endpoint == 'caregiver.medicines_page' else '' }}">Medicines</a>
+          <a href="{{ url_for('caregiver.history') }}" class="{{ 'active' if request.endpoint == 'caregiver.history' else '' }}">Reminder History</a>
+          <a href="{{ url_for('caregiver.insights') }}" class="{{ 'active' if request.endpoint == 'caregiver.insights' else '' }}">Insights</a>
+          <a href="{{ url_for('auth.settings') }}" class="{{ 'active' if request.endpoint == 'auth.settings' else '' }}">Settings</a>
+          <form method="post" action="{{ url_for('auth.logout') }}" style="display: inline;">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="nav-logout-btn">Logout</button>
+          </form>
+        {% else %}
+          <a href="{{ url_for('auth.login') }}" class="{{ 'active' if request.endpoint == 'auth.login' else '' }}">Login</a>
+          <a href="{{ url_for('auth.register') }}" class="{{ 'active' if request.endpoint == 'auth.register' else '' }}">Register</a>
+        {% endif %}
+      </div>
+    </div>
+  </nav>
+
+  <main class="container">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for category, message in messages %}
+          <div class="alert alert-{{ category }}">{{ message }}</div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="app-footer">
+    <div class="app-footer-inner">
+      Confirmation and family acknowledgement record responses only; they do not verify physical intake or provide medical advice. Stock counts are estimates. ({{ timezone_name }})
+    </div>
+  </footer>
+
+  <script src="{{ url_for('static', filename='js/caregiver.js') }}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

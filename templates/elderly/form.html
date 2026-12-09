@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Edit ' + elder.name if elder else 'Add Elderly Person' }} - MedicineMate{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>{{ 'Edit ' + elder.name if elder else 'Add Elderly Person' }}</h1>
+    <p class="subtitle">Profile and reminder preferences</p>
+  </div>
+  <a href="{{ url_for('caregiver.family_list') }}" class="btn btn-secondary">Back</a>
+</div>
+
+<div class="card">
+  {% set d = form_data if form_data else {} %}
+  <form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="form-grid">
+      <div class="form-group">
+        <label for="name">Full Name</label>
+        <input type="text" id="name" name="name" class="form-control" required placeholder="e.g. Lakshmi Devi" value="{{ d.get('name', '') }}">
+      </div>
+      <div class="form-group">
+        <label for="age">Age (optional)</label>
+        <input type="number" id="age" name="age" class="form-control" min="1" max="130" placeholder="e.g. 72" value="{{ d.get('age') or '' }}">
+      </div>
+      <div class="form-group">
+        <label for="device_type">Elderly Person's Phone</label>
+        {% set device_val = d.get('device_type', 'smartphone') %}
+        <select id="device_type" name="device_type" class="form-control" required>
+          <option value="smartphone" {{ 'selected' if device_val == 'smartphone' else '' }}>Smartphone</option>
+          <option value="basic_phone" {{ 'selected' if device_val == 'basic_phone' else '' }}>Basic / Keypad Phone (SMS)</option>
+        </select>
+        <small class="subtitle">Basic phones receive SMS reminders. No app or QR setup is needed.</small>
+      </div>
+      <div class="form-group">
+        <label for="language">Voice Language</label>
+        {% set lang_val = d.get('language', 'en') %}
+        <select id="language" name="language" class="form-control">
+          <option value="en" {{ 'selected' if lang_val == 'en' else '' }}>English</option>
+          <option value="kn" {{ 'selected' if lang_val == 'kn' else '' }}>Kannada</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label for="phone">Phone Number</label>
+        <input type="tel" id="phone" name="phone" class="form-control" placeholder="9876543210 or +919876543210" value="{{ d.get('phone') or '' }}">
+        <small class="subtitle">Required for basic-phone SMS reminders.</small>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label for="notes">Notes (optional)</label>
+      <input type="text" id="notes" name="notes" class="form-control" placeholder="e.g. Prefers larger font, takes morning dose with warm water" value="{{ d.get('notes') or '' }}">
+    </div>
+
+    <details class="advanced-box">
+      <summary>Reminder &amp; Escalation Timing</summary>
+      <div class="form-grid" style="margin-top: 1rem;">
+        <div class="form-group">
+          <label for="time_limit_minutes">Alert Family After (minutes)</label>
+          <input type="number" id="time_limit_minutes" name="time_limit_minutes" class="form-control" min="1" max="180" required value="{{ d.get('time_limit_minutes', 15) }}">
+        </div>
+        <div class="form-group">
+          <label for="repeat_interval_minutes">Repeat Smartphone Reminder Every (minutes)</label>
+          <input type="number" id="repeat_interval_minutes" name="repeat_interval_minutes" class="form-control" min="1" max="60" required value="{{ d.get('repeat_interval_minutes', 5) }}">
+        </div>
+        <div class="form-group">
+          <label for="max_snoozes">Max Snoozes</label>
+          <input type="number" id="max_snoozes" name="max_snoozes" class="form-control" min="0" max="10" required value="{{ d.get('max_snoozes', 2) }}">
+        </div>
+        <div class="form-group">
+          <label for="snooze_minutes">Snooze Duration (minutes)</label>
+          <input type="number" id="snooze_minutes" name="snooze_minutes" class="form-control" min="1" max="60" required value="{{ d.get('snooze_minutes', 10) }}">
+        </div>
+        <div class="form-group">
+          <label for="escalation_delay_minutes">Backup Contact Delay (minutes)</label>
+          <input type="number" id="escalation_delay_minutes" name="escalation_delay_minutes" class="form-control" min="1" max="180" required value="{{ d.get('escalation_delay_minutes', 15) }}">
+        </div>
+      </div>
+      <div class="form-group" style="margin-bottom: 0;">
+        {% set smart_on = d.get('smart_early_reminder') in (1, '1', True, 'on') %}
+        <label class="checkbox-pill">
+          <input type="checkbox" name="smart_early_reminder" {{ 'checked' if smart_on else '' }}>
+          <span>Smart Early Reminder (10 minutes early for frequently missed slots)</span>
+        </label>
+      </div>
+    </details>
+
+    <div class="btn-group" style="margin-top: 1.25rem;">
+      <button type="submit" class="btn btn-primary">{{ 'Save Changes' if elder else 'Save & Add Medicines' }}</button>
+      <a href="{{ url_for('caregiver.family_list') }}" class="btn btn-secondary">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

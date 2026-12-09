@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}Device Setup - {{ elder.name }} - MedicineMate{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Device Setup: {{ elder.name }}</h1>
+    <p class="subtitle">
+      Status:
+      <span class="badge {{ 'badge-online' if is_connected else 'badge-warning' }}">{{ status_label }}</span>
+      {% if push_count > 0 %}
+        <span class="badge badge-info">{{ push_count }} Push Device{{ '' if push_count == 1 else 's' }}</span>
+      {% endif %}
+    </p>
+  </div>
+  <a href="{{ url_for('caregiver.family_list') }}" class="btn btn-secondary">Back</a>
+</div>
+
+<div class="grid-2">
+  <div class="card" style="text-align: center;">
+    <h2>Scan QR on Elderly Smartphone</h2>
+    <div class="qr-box">
+      <img src="{{ qr_data_uri }}" alt="QR code for {{ elder.name }}" style="width: 220px; height: 220px; display: block;">
+    </div>
+    <p class="subtitle" style="margin-top: 0.75rem; word-break: break-all;">
+      <code>{{ setup_url }}</code>
+    </p>
+    {% if is_localhost and not lan_ip %}
+      <div class="alert alert-warning" style="text-align: left; margin-top: 0.75rem;">
+        Update <code>BASE_URL</code> in <code>.env</code> to your network or HTTPS URL so phones can open this link.
+      </div>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <h2>Setup Links &amp; Verification</h2>
+    <div class="form-group">
+      <label for="setup-url-input">Smartphone Setup Link</label>
+      <div style="display: flex; gap: 0.5rem;">
+        <input type="text" id="setup-url-input" class="form-control" value="{{ setup_url }}" readonly>
+        <button type="button" class="btn btn-outline" onclick="copyTextInput('setup-url-input', 'copy-setup-fb')">Copy</button>
+      </div>
+      <div id="copy-setup-fb" class="form-help" style="color: var(--success); font-weight: 600;"></div>
+    </div>
+
+    <div class="form-group">
+      <label for="elder-url-input">Elderly Reminder Screen Link</label>
+      <div style="display: flex; gap: 0.5rem;">
+        <input type="text" id="elder-url-input" class="form-control" value="{{ elder_url }}" readonly>
+        <button type="button" class="btn btn-outline" onclick="copyTextInput('elder-url-input', 'copy-elder-fb')">Copy</button>
+      </div>
+      <div id="copy-elder-fb" class="form-help" style="color: var(--success); font-weight: 600;"></div>
+    </div>
+
+    <div class="btn-group" style="margin-top: 1rem;">
+      <a href="{{ url_for('elder.elder_screen', elderly_user_id=elder.id, token=elder.token) }}" target="_blank" rel="noopener" class="btn btn-primary">
+        Open Elderly Screen
+      </a>
+      <form method="post" action="{{ url_for('caregiver.test_elder_reminder', elderly_user_id=elder.id) }}" style="display: inline;">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn btn-success">Send Test Notification</button>
+      </form>
+    </div>
+
+    <p class="subtitle" style="margin-top: 1rem;">Last active: {{ last_seen_display }}</p>
+  </div>
+</div>
+{% endblock %}

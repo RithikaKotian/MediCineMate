@@ -1,0 +1,211 @@
+{% extends "base.html" %}
+{% block title %}Dashboard - MedicineMate{% endblock %}
+
+{% block content %}
+<div id="dashboard-root">
+  <!-- 1. Welcome Section -->
+  <div class="page-header">
+    <div>
+      <h1>Welcome, {{ current_caregiver.name }}</h1>
+      <p class="subtitle">Today's care overview</p>
+    </div>
+    <div class="btn-group">
+      <a href="{{ url_for('caregiver.elderly_new') }}" class="btn btn-primary">+ Add Elderly Person</a>
+      <a href="{{ url_for('caregiver.history') }}" class="btn btn-outline">View History</a>
+    </div>
+  </div>
+
+  <!-- 2. Today's Reminder Statistics -->
+  <div class="stats-grid">
+    <div class="stat-card">
+      <div class="stat-label">Reminders Today</div>
+      <div class="stat-value">{{ stats.today_total }}</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Confirmed Today</div>
+      <div class="stat-value success">{{ stats.today_confirmed }}</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Missed Today</div>
+      <div class="stat-value danger">{{ stats.today_missed }}</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Weekly Confirmation Rate</div>
+      <div class="stat-value primary">{{ stats.week_rate }}%</div>
+    </div>
+  </div>
+
+  <!-- 3. Pending Family Alerts -->
+  {% if open_alerts %}
+    <div class="card alert-panel">
+      <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.75rem; flex-wrap: wrap; gap: 0.5rem;">
+        <h2 style="margin: 0; color: var(--danger);">
+          Family Alerts (<span id="stat-pending-alerts">{{ stats.pending_alerts }}</span>)
+        </h2>
+        <span class="subtitle" style="font-size: 0.82rem;">Acknowledgement confirms follow-up; it does not confirm medicine intake.</span>
+      </div>
+
+      {% for a in open_alerts %}
+        <div class="family-alert-item">
+          <div style="flex: 1; min-width: 240px;">
+            <div style="display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap; margin-bottom: 0.25rem;">
+              <strong>{{ a.elderly_name }}</strong>
+              {% if a.alert_status == 'escalated' %}
+                <span class="badge badge-offline">Escalated</span>
+              {% elif a.alert_status == 'acknowledged' %}
+                <span class="badge badge-online">Acknowledged</span>
+              {% else %}
+                <span class="badge badge-warning">Pending</span>
+              {% endif %}
+
+              {% if a.delivery_status == 'delivered' %}
+                <span class="badge badge-info">{{ 'SMS gateway accepted' if a.delivery_channel == 'sms' else 'Push accepted' }}</span>
+              {% elif a.delivery_status == 'no_subscription' %}
+                <span class="badge badge-muted">Dashboard alert only</span>
+              {% else %}
+                <span class="badge badge-muted">{{ a.delivery_status|replace('_', ' ')|title }}</span>
+              {% endif %}
+            </div>
+            <div>{{ a.message }}</div>
+            <div class="subtitle" style="font-size: 0.82rem;">
+              Raised {{ format_dt(a.created_at) }}
+              {% if a.acknowledged_by %}
+                • Acknowledged by <strong>{{ a.acknowledged_by }}</strong> at {{ format_dt(a.acknowledged_at) }}
+              {% endif %}
+            </div>
+          </div>
+
+          <div class="btn-group">
+            {% if not a.acknowledged_at %}
+              <form method="post" action="{{ url_for('caregiver.alert_acknowledge', alert_id=a.id) }}" style="display: inline;">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-primary btn-sm">I Will Check</button>
+              </form>
+            {% endif %}
+            <form method="post" action="{{ url_for('caregiver.alert_handle', alert_id=a.id) }}" style="display: inline;">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button type="submit" class="btn btn-outline btn-sm">Mark Handled</button>
+            </form>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  {% endif %}
+
+  <!-- 4. Registered Elderly Members & Device Status -->
+  <div class="card">
+    <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem; flex-wrap: wrap; gap: 0.5rem;">
+      <h2 style="margin: 0;">Elderly People</h2>
+      <a href="{{ url_for('caregiver.family_list') }}" class="btn btn-outline btn-sm">Manage All</a>
+    </div>
+
+    {% if elderly_users %}
+      <div class="member-grid">
+        {% for e in elderly_users %}
+          <div class="member-card">
+            <div>
+              <div class="member-card-header">
+                <div>
+                  <strong style="font-size: 1.05rem;">{{ e.name }}</strong>
+                  <span class="badge badge-muted">{{ 'Kannada' if e.language == 'kn' else 'English' }}</span>
+                </div>
+                <span id="device-badge-{{ e.id }}" class="badge {{ 'badge-online' if e.is_connected else 'badge-warning' }}">
+                  {{ e.status_label }}
+                </span>
+              </div>
+              <div class="member-meta" style="margin-top: 0.5rem;">
+                <span>{{ e.med_count }} active medicine{{ '' if e.med_count == 1 else 's' }}</span>
+                <span>{{ 'Basic phone · SMS' if e.device_type == 'basic_phone' else 'Smartphone' }}</span>
+                <span>Last active: {{ e.last_seen_display }}</span>
+              </div>
+            </div>
+
+            <div class="btn-group">
+              <a href="{{ url_for('caregiver.medicines_page', elderly_user_id=e.id) }}" class="btn btn-primary btn-sm">Medicines</a>
+              <a href="{{ url_for('caregiver.contacts_page', elderly_user_id=e.id) }}" class="btn btn-outline btn-sm">Contacts</a>
+              {% if e.device_type != 'basic_phone' %}<a href="{{ url_for('caregiver.device_setup', elderly_user_id=e.id) }}" class="btn btn-outline btn-sm">Device Setup</a>{% else %}<span class="badge badge-info">Basic phone · SMS</span>{% endif %}
+              {% if e.device_type != 'basic_phone' %}<a href="{{ url_for('elder.elder_screen', elderly_user_id=e.id, token=e.token) }}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">Reminder Screen</a>{% endif %}
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="subtitle">No elderly people added yet.</p>
+    {% endif %}
+  </div>
+
+  <!-- 5. Medicine Stock Warnings & 6. Recent Activity -->
+  <div class="grid-2">
+    <div class="card">
+      <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.85rem;">
+        <h2 style="margin: 0;">Stock Warnings</h2>
+        <span class="badge {{ 'badge-warning' if low_stock_warnings else 'badge-online' }}">
+          {{ low_stock_warnings|length }} Low
+        </span>
+      </div>
+      {% if low_stock_warnings %}
+        {% for w in low_stock_warnings %}
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.65rem 0; border-bottom: 1px solid var(--border);">
+            <div>
+              <strong>{{ w.medicine_name }}</strong>
+              <span class="subtitle">({{ w.elderly_name }})</span>
+              <div class="subtitle" style="font-size: 0.82rem;">
+                Est. {{ w.stock_count }} left
+                {% if w.days_left is not none %} (~{{ w.days_left }} days){% endif %}
+              </div>
+            </div>
+            <form method="post" action="{{ url_for('caregiver.medicine_refill', med_id=w.medicine_id) }}" style="display: flex; gap: 0.35rem;">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="number" name="refill_amount" value="30" min="1" max="2000" class="form-control" style="width: 72px; padding: 0.3rem 0.45rem;">
+              <button type="submit" class="btn btn-success btn-sm">Refill</button>
+            </form>
+          </div>
+        {% endfor %}
+      {% else %}
+        <p class="subtitle">All tracked medicines are sufficiently stocked.</p>
+      {% endif %}
+    </div>
+
+    <div class="card">
+      <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.85rem;">
+        <h2 style="margin: 0;">Recent Activity</h2>
+        <a href="{{ url_for('caregiver.history') }}" class="btn btn-outline btn-sm">View History</a>
+      </div>
+      {% if recent_activity %}
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>Elderly Person</th>
+                <th>Medicine</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for r in recent_activity %}
+                <tr>
+                  <td>{{ r.scheduled_date }} {{ format_time_12h(r.scheduled_time) }}</td>
+                  <td>{{ r.elderly_name }}</td>
+                  <td>{{ r.medicine_names }}</td>
+                  <td>
+                    {% if r.status == 'confirmed' %}
+                      <span class="badge badge-online">Confirmed</span>
+                    {% elif r.status == 'missed' %}
+                      <span class="badge badge-offline">Missed</span>
+                    {% else %}
+                      <span class="badge badge-warning">Pending</span>
+                    {% endif %}
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p class="subtitle">No reminder activity recorded yet.</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

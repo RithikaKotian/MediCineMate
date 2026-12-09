@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+{% block title %}Reminder History - MedicineMate{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Reminder History</h1>
+    <p class="subtitle">Confirmed, pending, and missed reminders with family alert status</p>
+  </div>
+  <a href="{{ url_for('caregiver.dashboard') }}" class="btn btn-secondary">Dashboard</a>
+</div>
+
+<div class="card">
+  <form method="get" action="{{ url_for('caregiver.history') }}" class="form-grid">
+    <div class="form-group">
+      <label for="elderly_user_id">Elderly Person</label>
+      <select id="elderly_user_id" name="elderly_user_id" class="form-control">
+        <option value="">All Members</option>
+        {% for e in elders %}
+          <option value="{{ e.id }}" {{ 'selected' if filters.elderly_user_id == (e.id|string) else '' }}>{{ e.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="form-group">
+      <label for="status">Status</label>
+      <select id="status" name="status" class="form-control">
+        <option value="">All Statuses</option>
+        <option value="confirmed" {{ 'selected' if filters.status == 'confirmed' else '' }}>Confirmed</option>
+        <option value="missed" {{ 'selected' if filters.status == 'missed' else '' }}>Missed</option>
+        <option value="pending" {{ 'selected' if filters.status == 'pending' else '' }}>Pending</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label for="start_date">From Date</label>
+      <input type="date" id="start_date" name="start_date" class="form-control" value="{{ filters.start_date }}">
+    </div>
+    <div class="form-group">
+      <label for="end_date">To Date</label>
+      <input type="date" id="end_date" name="end_date" class="form-control" value="{{ filters.end_date }}">
+    </div>
+    <div class="form-group" style="display: flex; align-items: flex-end; gap: 0.5rem;">
+      <button type="submit" class="btn btn-primary">Filter</button>
+      <a href="{{ url_for('caregiver.history') }}" class="btn btn-outline">Reset</a>
+    </div>
+  </form>
+</div>
+
+<div class="card">
+  {% if logs %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Scheduled</th>
+            <th>Elderly Person</th>
+            <th>Medicine</th>
+            <th>Status</th>
+            <th>Confirmed At</th>
+            <th>Snoozes</th>
+            <th>Family Alert</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for log in logs %}
+            <tr>
+              <td>
+                <strong>{{ log.scheduled_date }}</strong>
+                <div class="subtitle" style="font-size: 0.82rem;">{{ format_time_12h(log.scheduled_time) }} ({{ log.label }})</div>
+              </td>
+              <td>{{ log.elderly_name }}</td>
+              <td>{{ log.medicine_names }}</td>
+              <td>
+                {% if log.status == 'confirmed' %}
+                  <span class="badge badge-online">Confirmed</span>
+                {% elif log.status == 'missed' %}
+                  <span class="badge badge-offline">Missed</span>
+                {% else %}
+                  <span class="badge badge-warning">Pending</span>
+                {% endif %}
+              </td>
+              <td>{{ format_dt(log.confirmed_at) }}</td>
+              <td>{{ log.snooze_count }}</td>
+              <td>
+                {% if log.alert_status %}
+                  {% if log.alert_status == 'acknowledged' %}
+                    <span class="badge badge-online">Acknowledged</span>
+                    <div class="subtitle" style="font-size: 0.78rem;">by {{ log.acknowledged_by }}</div>
+                  {% elif log.alert_status == 'handled' %}
+                    <span class="badge badge-muted">Handled</span>
+                  {% elif log.alert_status == 'escalated' %}
+                    <span class="badge badge-offline">Escalated</span>
+                  {% else %}
+                    <span class="badge badge-warning">Pending Alert</span>
+                  {% endif %}
+                {% elif log.escalation_level >= 2 %}
+                  <span class="badge badge-offline">Escalated</span>
+                {% elif log.escalation_level == 1 %}
+                  <span class="badge badge-warning">Family Alert Sent</span>
+                {% else %}
+                  <span class="subtitle">None</span>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="subtitle">No reminder records match the selected filters.</p>
+  {% endif %}
+</div>
+{% endblock %}

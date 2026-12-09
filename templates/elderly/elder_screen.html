@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="{{ elder.language if elder else 'en' }}">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>MedicineMate</title>
+  {% if elder %}
+    <link rel="manifest" href="/manifest/{{ elder.token }}.json">
+  {% else %}
+    <link rel="manifest" href="/manifest.json">
+  {% endif %}
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="apple-touch-icon" href="/static/icons/icon-192.png">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body class="elder-body">
+  {% if invalid_token %}
+    <div class="elder-screen elder-reminder">
+      <p class="elder-reminder-text">Invalid device link.</p>
+      <p class="elder-instruction-text">Ask your family member to scan the setup QR code.</p>
+    </div>
+  {% else %}
+    <!-- Initial audio unlock screen -->
+    <div id="screen-start" class="elder-screen">
+      <h1 class="elder-start-title">MedicineMate</h1>
+      <p class="elder-start-sub">
+        Voice reminder screen for <strong>{{ elder.name }}</strong>
+      </p>
+      <button id="btn-start" type="button" class="elder-btn-start">Start</button>
+    </div>
+
+    <!-- Calm Normal Screen -->
+    <div id="screen-normal" class="elder-screen elder-hidden">
+      <div id="elder-clock" class="elder-clock">--:--</div>
+      <div id="elder-date" class="elder-date">--</div>
+      <div id="elder-greeting" class="elder-greeting">Hello, {{ elder.name }}</div>
+      <div id="early-banner" class="elder-early-banner elder-hidden"></div>
+
+      <div id="upcoming-box" class="elder-upcoming-card elder-hidden">
+        <div id="upcoming-title" class="elder-upcoming-label">Next Medicine</div>
+        <div id="upcoming-med" class="elder-upcoming-med"></div>
+        <div id="upcoming-meta" class="elder-upcoming-meta"></div>
+      </div>
+    </div>
+
+    <!-- Active Reminder Screen -->
+    <div id="screen-reminder" class="elder-screen elder-reminder elder-hidden">
+      <div id="reminder-badge" class="elder-reminder-badge"></div>
+      <p id="reminder-text" class="elder-reminder-text"></p>
+      <p id="instruction-text" class="elder-instruction-text elder-hidden"></p>
+      <button id="btn-confirm" type="button" class="elder-btn-primary">
+        I Have Taken My Medicine
+      </button>
+      <button id="btn-snooze" type="button" class="elder-btn-snooze elder-hidden">
+        Remind Me Later
+      </button>
+      <button id="btn-listen" type="button" class="elder-btn-listen">
+        Listen Again
+      </button>
+    </div>
+
+    <!-- Thank You Screen -->
+    <div id="screen-thankyou" class="elder-screen elder-thankyou elder-hidden">
+      <p id="thankyou-text" class="elder-thankyou-text">Thank You!</p>
+    </div>
+
+    <script>
+      window.ELDER_CONFIG = {
+        invalid: false,
+        elderId: {{ elder.id }},
+        elderName: {{ elder.name | tojson }},
+        language: {{ elder.language | tojson }},
+        token: {{ elder.token | tojson }}
+      };
+    </script>
+    <script src="{{ url_for('static', filename='js/elder.js') }}"></script>
+  {% endif %}
+</body>
+</html>
