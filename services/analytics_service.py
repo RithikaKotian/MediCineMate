@@ -20,6 +20,7 @@ DAY_NAMES = [
     "Sunday",
 ]
 
+
 _MODEL_CACHE: dict[int, dict] = {}
 
 
