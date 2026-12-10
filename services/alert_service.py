@@ -729,6 +729,7 @@ def resolve_alerts_on_elder_confirm(
         conn.commit()
     finally:
         conn.close()
+       
 
     for a in open_alerts:
         send_push_to_caregiver(
