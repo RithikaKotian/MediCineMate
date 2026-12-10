@@ -17,6 +17,7 @@ VALID_LABELS = ("Morning", "Afternoon", "Evening", "Night")
 
 
 
+
 def compute_device_status(last_seen_iso: str | None, push_count: int = 0) -> dict:
     """Compute elderly device connection status cleanly for the UI."""
     dt = from_iso(last_seen_iso)
