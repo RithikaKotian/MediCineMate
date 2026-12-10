@@ -1,115 +1,429 @@
+
 <!DOCTYPE html>
 <html lang="{{ elder.language if elder else 'en' }}">
+
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Device Setup - MedicineMate</title>
-  {% if elder %}
-    <link rel="manifest" href="/manifest/{{ elder.token }}.json">
-  {% endif %}
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <link rel="apple-touch-icon" href="/static/icons/icon-192.png">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Device Setup - MedicineMate</title>
+
+    {% if elder %}
+        <link rel="manifest" href="/manifest/{{ elder.token }}.json">
+    {% endif %}
+
+    <meta name="apple-mobile-web-app-capable" content="yes">
+
+    <link rel="apple-touch-icon" href="/static/icons/icon-192.png">
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='css/style.css') }}">
 </head>
+
 <body class="elder-body">
-  {% if invalid_token %}
+
+{% if invalid_token %}
+
     <div class="elder-screen">
-      <p class="elder-reminder-text">Invalid setup link.</p>
-      <p class="elder-instruction-text">Please scan the Device Setup QR code again.</p>
+
+        <p class="elder-reminder-text">
+            Invalid setup link.
+        </p>
+
+        <p class="elder-instruction-text">
+            Please scan the Device Setup QR code again.
+        </p>
+
     </div>
-  {% else %}
+
+{% else %}
+
     <div class="elder-screen">
-      <h1 class="elder-start-title">MedicineMate</h1>
-      <p class="elder-start-sub">
-        Reminders for <strong>{{ elder.name }}</strong>
-      </p>
 
-      <div id="ios-hint" class="elder-early-banner elder-hidden" style="font-size: 1.05rem;">
-        On iPhone/iPad: tap <strong>Share → Add to Home Screen</strong> first, then open from your Home Screen.
-      </div>
+        <h1 class="elder-start-title">
+            MedicineMate
+        </h1>
 
-      <button id="btn-allow-reminders" type="button" class="elder-btn-primary">
-        Enable Medicine Reminders
-      </button>
+        <p class="elder-start-sub">
+            Reminders for <strong>{{ elder.name }}</strong>
+        </p>
 
-      <a href="{{ elder_screen_url }}" class="elder-btn-snooze" style="text-decoration: none; display: inline-block;">
-        Open Reminder Screen
-      </a>
+        <div id="ios-hint"
+             class="elder-early-banner elder-hidden"
+             style="font-size: 1.05rem;">
 
-      <p id="setup-status" class="elder-start-sub" style="font-size: 1.25rem;"></p>
+            On iPhone/iPad: tap
+            <strong>Share → Add to Home Screen</strong>
+            first, then open from your Home Screen.
+
+        </div>
+
+        <button id="btn-allow-reminders"
+                type="button"
+                class="elder-btn-primary">
+
+            Enable Medicine Reminders
+
+        </button>
+
+        <a href="{{ elder_screen_url }}"
+           class="elder-btn-snooze"
+           style="text-decoration: none; display: inline-block;">
+
+            Open Reminder Screen
+
+        </a>
+
+        <p id="setup-status"
+           class="elder-start-sub"
+           style="font-size: 1.25rem;">
+        </p>
+
     </div>
+
+
+    <!-- Flask configuration passed safely through HTML attributes -->
+
+    <div id="setup-config"
+         data-vapid-key="{{ vapid_public_key | e }}"
+         data-elder-token="{{ elder.token | e }}">
+    </div>
+
 
     <script>
-      (function () {
-        var btn = document.getElementById("btn-allow-reminders");
-        var statusEl = document.getElementById("setup-status");
-        var iosHint = document.getElementById("ios-hint");
-        var vapidPublicKey = {{ vapid_public_key | tojson }};
-        var subscribeUrl = "/api/setup/" + encodeURIComponent({{ elder.token | tojson }}) + "/subscribe";
 
-        var isIos = /iPhone|iPad|iPod/i.test(navigator.userAgent);
-        var isStandalone = window.navigator.standalone === true ||
-          window.matchMedia("(display-mode: standalone)").matches;
+    (function () {
+
+        "use strict";
+
+
+        // -----------------------------------------
+        // GET HTML ELEMENTS
+        // -----------------------------------------
+
+        const btn = document.getElementById("btn-allow-reminders");
+
+        const statusEl = document.getElementById("setup-status");
+
+        const iosHint = document.getElementById("ios-hint");
+
+        const configEl = document.getElementById("setup-config");
+
+
+        // -----------------------------------------
+        // READ FLASK CONFIGURATION
+        // -----------------------------------------
+
+        const vapidPublicKey = configEl.dataset.vapidKey;
+
+        const elderToken = configEl.dataset.elderToken;
+
+        const subscribeUrl =
+            "/api/setup/" +
+            encodeURIComponent(elderToken) +
+            "/subscribe";
+
+
+        // -----------------------------------------
+        // IOS DEVICE CHECK
+        // -----------------------------------------
+
+        const isIos = /iPhone|iPad|iPod/i.test(
+            navigator.userAgent
+        );
+
+        const isStandalone =
+            window.navigator.standalone === true ||
+            window.matchMedia("(display-mode: standalone)").matches;
+
         if (isIos && !isStandalone) {
-          iosHint.classList.remove("elder-hidden");
+
+            iosHint.classList.remove("elder-hidden");
+
         }
+
+
+        // -----------------------------------------
+        // CONVERT VAPID KEY
+        // -----------------------------------------
 
         function urlBase64ToUint8Array(base64String) {
-          var padding = "=".repeat((4 - (base64String.length % 4)) % 4);
-          var base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
-          var rawData = window.atob(base64);
-          var outputArray = new Uint8Array(rawData.length);
-          for (var i = 0; i < rawData.length; ++i) {
-            outputArray[i] = rawData.charCodeAt(i);
-          }
-          return outputArray;
+
+            const padding = "=".repeat(
+                (4 - (base64String.length % 4)) % 4
+            );
+
+            const base64 = (base64String + padding)
+                .replace(/-/g, "+")
+                .replace(/_/g, "/");
+
+            const rawData = window.atob(base64);
+
+            const outputArray = new Uint8Array(rawData.length);
+
+            for (let i = 0; i < rawData.length; i++) {
+
+                outputArray[i] = rawData.charCodeAt(i);
+
+            }
+
+            return outputArray;
+
         }
 
+
+        // -----------------------------------------
+        // COMPARE TWO VAPID KEYS
+        // -----------------------------------------
+
+        function keysMatch(oldKey, newKey) {
+
+            if (!oldKey || !newKey) {
+                return false;
+            }
+
+            const oldArray = new Uint8Array(oldKey);
+
+            if (oldArray.length !== newKey.length) {
+                return false;
+            }
+
+            for (let i = 0; i < oldArray.length; i++) {
+
+                if (oldArray[i] !== newKey[i]) {
+                    return false;
+                }
+
+            }
+
+            return true;
+
+        }
+
+
+        // -----------------------------------------
+        // SEND SUBSCRIPTION TO FLASK BACKEND
+        // -----------------------------------------
+
+        async function saveSubscription(subscription) {
+
+            const response = await fetch(subscribeUrl, {
+
+                method: "POST",
+
+                headers: {
+                    "Content-Type": "application/json"
+                },
+
+                body: JSON.stringify(subscription.toJSON())
+
+            });
+
+
+            if (!response.ok) {
+
+                let message = "Could not register device.";
+
+                try {
+
+                    const data = await response.json();
+
+                    if (data.error) {
+                        message = data.error;
+                    }
+
+                } catch (error) {
+                    // Use default error message
+                }
+
+                throw new Error(message);
+
+            }
+
+            return response;
+
+        }
+
+
+        // -----------------------------------------
+        // ENABLE MEDICINE REMINDERS
+        // -----------------------------------------
+
         btn.addEventListener("click", async function () {
-          btn.disabled = true;
-          statusEl.textContent = "Enabling notifications...";
-          try {
-            if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
-              throw new Error("Push notifications require a supported mobile/desktop browser.");
+
+            btn.disabled = true;
+
+            statusEl.textContent = "Enabling notifications...";
+
+            statusEl.style.color = "";
+
+
+            try {
+
+                // 1. Check browser support
+
+                if (
+                    !("serviceWorker" in navigator) ||
+                    !("PushManager" in window) ||
+                    !("Notification" in window)
+                ) {
+
+                    throw new Error(
+                        "Push notifications require a supported browser."
+                    );
+
+                }
+
+
+                // 2. Check VAPID key
+
+                if (!vapidPublicKey) {
+
+                    throw new Error(
+                        "Push keys are not configured on the server."
+                    );
+
+                }
+
+
+                const applicationServerKey =
+                    urlBase64ToUint8Array(vapidPublicKey);
+
+
+                // 3. Register service worker
+
+                await navigator.serviceWorker.register(
+                    "/sw.js",
+                    { scope: "/" }
+                );
+
+
+                // Wait until the service worker is ready
+
+                const registration =
+                    await navigator.serviceWorker.ready;
+
+
+                // 4. Request notification permission
+
+                const permission =
+                    await Notification.requestPermission();
+
+
+                if (permission !== "granted") {
+
+                    throw new Error(
+                        "Notification permission was not granted."
+                    );
+
+                }
+
+
+                // 5. Check existing subscription
+
+                let subscription =
+                    await registration.pushManager.getSubscription();
+
+
+                if (subscription) {
+
+                    const existingKey =
+                        subscription.options.applicationServerKey;
+
+
+                    // Reuse subscription if VAPID key matches
+
+                    if (!keysMatch(existingKey, applicationServerKey)) {
+
+                        statusEl.textContent =
+                            "Updating notification registration...";
+
+
+                        // Remove old subscription only if key differs
+
+                        const removed =
+                            await subscription.unsubscribe();
+
+
+                        if (!removed) {
+
+                            throw new Error(
+                                "Could not update the previous notification subscription."
+                            );
+
+                        }
+
+                        subscription = null;
+
+                    }
+
+                }
+
+
+                // 6. Create subscription if required
+
+                if (!subscription) {
+
+                    statusEl.textContent =
+                        "Creating notification subscription...";
+
+                    subscription =
+                        await registration.pushManager.subscribe({
+
+                            userVisibleOnly: true,
+
+                            applicationServerKey: applicationServerKey
+
+                        });
+
+                }
+
+
+                // 7. Save subscription in Flask backend
+
+                statusEl.textContent =
+                    "Connecting device...";
+
+                await saveSubscription(subscription);
+
+
+                // 8. Display success
+
+                btn.classList.add("elder-hidden");
+
+                iosHint.classList.add("elder-hidden");
+
+                statusEl.textContent =
+                    "Device connected. Medicine reminders are ready.";
+
+                statusEl.style.color = "#86efac";
+
+
+            } catch (error) {
+
+                console.error(
+                    "MedicineMate notification setup error:",
+                    error
+                );
+
+                btn.disabled = false;
+
+                statusEl.textContent =
+                    error.message ||
+                    "Setup failed. Please try again.";
+
+                statusEl.style.color = "#fca5a5";
+
             }
-            if (!vapidPublicKey) {
-              throw new Error("Push keys are not configured on the server.");
-            }
 
-            var reg = await navigator.serviceWorker.register("/sw.js", { scope: "/" });
-            await navigator.serviceWorker.ready;
-
-            var permission = await Notification.requestPermission();
-            if (permission !== "granted") {
-              throw new Error("Notification permission was not granted.");
-            }
-
-            var sub = await reg.pushManager.subscribe({
-              userVisibleOnly: true,
-              applicationServerKey: urlBase64ToUint8Array(vapidPublicKey)
-            });
-
-            var resp = await fetch(subscribeUrl, {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify(sub.toJSON())
-            });
-            if (!resp.ok) {
-              throw new Error("Could not register device.");
-            }
-
-            btn.classList.add("elder-hidden");
-            iosHint.classList.add("elder-hidden");
-            statusEl.textContent = "Device connected. Medicine reminders are ready.";
-            statusEl.style.color = "#86efac";
-          } catch (err) {
-            btn.disabled = false;
-            statusEl.textContent = err.message || "Setup failed. Please try again.";
-            statusEl.style.color = "#fca5a5";
-          }
         });
-      })();
+
+
+    })();
+
     </script>
-  {% endif %}
+
+{% endif %}
+
 </body>
 </html>

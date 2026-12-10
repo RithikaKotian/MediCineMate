@@ -13,7 +13,7 @@
 <div class="card">
   <form method="get" action="{{ url_for('caregiver.history') }}" class="form-grid">
     <div class="form-group">
-      <label for="elderly_user_id">Elderly Person</label>
+      <label for="elderly_user_id">Family Member</label>
       <select id="elderly_user_id" name="elderly_user_id" class="form-control">
         <option value="">All Members</option>
         {% for e in elders %}
@@ -52,7 +52,7 @@
         <thead>
           <tr>
             <th>Scheduled</th>
-            <th>Elderly Person</th>
+            <th>Family Member</th>
             <th>Medicine</th>
             <th>Status</th>
             <th>Confirmed At</th>
@@ -95,7 +95,7 @@
                 {% elif log.escalation_level >= 2 %}
                   <span class="badge badge-offline">Escalated</span>
                 {% elif log.escalation_level == 1 %}
-                  <span class="badge badge-warning">Family Alert Sent</span>
+                  <span class="badge badge-warning">Caregiver Alerted</span>
                 {% else %}
                   <span class="subtitle">None</span>
                 {% endif %}

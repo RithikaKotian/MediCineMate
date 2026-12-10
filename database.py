@@ -47,7 +47,6 @@ CREATE TABLE IF NOT EXISTS elderly_users (
     name TEXT NOT NULL,
     age INTEGER,
     phone TEXT,
-    device_type TEXT NOT NULL DEFAULT 'smartphone' CHECK (device_type IN ('smartphone', 'basic_phone')),
     language TEXT NOT NULL DEFAULT 'en' CHECK (language IN ('en', 'kn')),
     notes TEXT,
     time_limit_minutes INTEGER NOT NULL DEFAULT 15,
@@ -131,7 +130,6 @@ CREATE TABLE IF NOT EXISTS reminder_logs (
     late_catchup INTEGER NOT NULL DEFAULT 0,
     early_reminder_sent INTEGER NOT NULL DEFAULT 0,
     last_push_sent_at TEXT,
-    basic_sms_sent_at TEXT,
     last_delivery_result TEXT,
     stock_deducted INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL,
@@ -201,6 +199,19 @@ CREATE TABLE IF NOT EXISTS stock_transactions (
     FOREIGN KEY (reminder_log_id) REFERENCES reminder_logs(id) ON DELETE SET NULL
 );
 
+CREATE TABLE IF NOT EXISTS caregiver_access_tokens (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    caregiver_id INTEGER NOT NULL,
+    token_hash TEXT NOT NULL UNIQUE,
+    created_at TEXT NOT NULL,
+    expires_at TEXT NOT NULL,
+    used_at TEXT,
+    used_device TEXT,
+    FOREIGN KEY (caregiver_id) REFERENCES caregivers(id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_caregiver_access_caregiver
+    ON caregiver_access_tokens (caregiver_id);
 CREATE INDEX IF NOT EXISTS idx_elderly_caregiver
     ON elderly_users (caregiver_id);
 CREATE INDEX IF NOT EXISTS idx_medicines_elder_active
@@ -232,13 +243,6 @@ def init_db(db_path: str | None = None) -> None:
     conn = get_db(db_path)
     try:
         conn.executescript(SCHEMA_SQL)
-        # Safe additive migrations for databases created by earlier MedicineMate versions.
-        elderly_columns = {row[1] for row in conn.execute("PRAGMA table_info(elderly_users)")}
-        if "device_type" not in elderly_columns:
-            conn.execute("ALTER TABLE elderly_users ADD COLUMN device_type TEXT NOT NULL DEFAULT 'smartphone'")
-        reminder_columns = {row[1] for row in conn.execute("PRAGMA table_info(reminder_logs)")}
-        if "basic_sms_sent_at" not in reminder_columns:
-            conn.execute("ALTER TABLE reminder_logs ADD COLUMN basic_sms_sent_at TEXT")
         conn.commit()
     finally:
         conn.close()

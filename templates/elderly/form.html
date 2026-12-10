@@ -1,10 +1,10 @@
 {% extends "base.html" %}
-{% block title %}{{ 'Edit ' + elder.name if elder else 'Add Elderly Person' }} - MedicineMate{% endblock %}
+{% block title %}{{ 'Edit ' + elder.name if elder else 'Add Family Member' }} - MedicineMate{% endblock %}
 
 {% block content %}
 <div class="page-header">
   <div>
-    <h1>{{ 'Edit ' + elder.name if elder else 'Add Elderly Person' }}</h1>
+    <h1>{{ 'Edit ' + elder.name if elder else 'Add Family Member' }}</h1>
     <p class="subtitle">Profile and reminder preferences</p>
   </div>
   <a href="{{ url_for('caregiver.family_list') }}" class="btn btn-secondary">Back</a>
@@ -24,15 +24,6 @@
         <input type="number" id="age" name="age" class="form-control" min="1" max="130" placeholder="e.g. 72" value="{{ d.get('age') or '' }}">
       </div>
       <div class="form-group">
-        <label for="device_type">Elderly Person's Phone</label>
-        {% set device_val = d.get('device_type', 'smartphone') %}
-        <select id="device_type" name="device_type" class="form-control" required>
-          <option value="smartphone" {{ 'selected' if device_val == 'smartphone' else '' }}>Smartphone</option>
-          <option value="basic_phone" {{ 'selected' if device_val == 'basic_phone' else '' }}>Basic / Keypad Phone (SMS)</option>
-        </select>
-        <small class="subtitle">Basic phones receive SMS reminders. No app or QR setup is needed.</small>
-      </div>
-      <div class="form-group">
         <label for="language">Voice Language</label>
         {% set lang_val = d.get('language', 'en') %}
         <select id="language" name="language" class="form-control">
@@ -41,14 +32,13 @@
         </select>
       </div>
       <div class="form-group">
-        <label for="phone">Phone Number</label>
+        <label for="phone">Phone Number (optional)</label>
         <input type="tel" id="phone" name="phone" class="form-control" placeholder="9876543210 or +919876543210" value="{{ d.get('phone') or '' }}">
-        <small class="subtitle">Required for basic-phone SMS reminders.</small>
       </div>
     </div>
 
     <div class="form-group">
-      <label for="notes">Notes (optional)</label>
+      <label for="notes">Care Notes (optional)</label>
       <input type="text" id="notes" name="notes" class="form-control" placeholder="e.g. Prefers larger font, takes morning dose with warm water" value="{{ d.get('notes') or '' }}">
     </div>
 
@@ -60,7 +50,7 @@
           <input type="number" id="time_limit_minutes" name="time_limit_minutes" class="form-control" min="1" max="180" required value="{{ d.get('time_limit_minutes', 15) }}">
         </div>
         <div class="form-group">
-          <label for="repeat_interval_minutes">Repeat Smartphone Reminder Every (minutes)</label>
+          <label for="repeat_interval_minutes">Repeat Voice/Push Every (minutes)</label>
           <input type="number" id="repeat_interval_minutes" name="repeat_interval_minutes" class="form-control" min="1" max="60" required value="{{ d.get('repeat_interval_minutes', 5) }}">
         </div>
         <div class="form-group">

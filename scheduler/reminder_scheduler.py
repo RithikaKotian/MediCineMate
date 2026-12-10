@@ -11,7 +11,6 @@ from services.alert_service import (
     create_and_dispatch_family_alert,
     escalate_alert_to_next_contact,
     send_push_to_elder,
-    send_optional_sms,
 )
 from services.analytics_service import get_slot_miss_probability
 from services.voice_service import build_reminder_message
@@ -219,7 +218,7 @@ def step_dispatch_reminders(db_path: str | None = None) -> None:
     try:
         pending = conn.execute(
             """
-            SELECT r.*, e.name AS elderly_name, e.language, e.token, e.phone, e.device_type,
+            SELECT r.*, e.name AS elderly_name, e.language, e.token,
                    e.time_limit_minutes, e.repeat_interval_minutes,
                    e.max_snoozes, e.snooze_minutes
             FROM reminder_logs r
@@ -256,31 +255,6 @@ def step_dispatch_reminders(db_path: str | None = None) -> None:
                 should_push = True
             elif now >= last_push_dt + timedelta(minutes=repeat_mins):
                 should_push = True
-
-            # Basic phones receive one scheduled SMS instead of browser push reminders.
-            if row["device_type"] == "basic_phone":
-                if row["basic_sms_sent_at"] is None:
-                    sms_body = (
-                        f"MedicineMate reminder for {row['elderly_name']}: "
-                        f"It is time for {row['medicine_names']} ({row['dosage_summary'] or 'follow prescribed dosage'}). "
-                        f"Scheduled time: {row['scheduled_time']}."
-                    )
-                    sms_result = send_optional_sms(
-                        row["phone"], sms_body,
-                        recipient_type="elderly",
-                        recipient_name=row["elderly_name"],
-                        reminder_log_id=row["id"],
-                        elderly_user_id=row["elderly_user_id"],
-                        db_path=db_path,
-                    )
-                    conn.execute(
-                        "UPDATE reminder_logs SET basic_sms_sent_at = ? WHERE id = ? AND basic_sms_sent_at IS NULL",
-                        (now_iso_str, row["id"]),
-                    )
-                    conn.commit()
-                    if not sms_result.get("attempted"):
-                        logger.warning("Basic-phone SMS was not attempted for reminder %s: %s", row["id"], sms_result.get("detail"))
-                continue
 
             if not should_push:
                 continue

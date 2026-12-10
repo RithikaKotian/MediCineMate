@@ -10,7 +10,7 @@
       <p class="subtitle">Today's care overview</p>
     </div>
     <div class="btn-group">
-      <a href="{{ url_for('caregiver.elderly_new') }}" class="btn btn-primary">+ Add Elderly Person</a>
+      <a href="{{ url_for('caregiver.elderly_new') }}" class="btn btn-primary">+ Add Family Member</a>
       <a href="{{ url_for('caregiver.history') }}" class="btn btn-outline">View History</a>
     </div>
   </div>
@@ -59,9 +59,9 @@
               {% endif %}
 
               {% if a.delivery_status == 'delivered' %}
-                <span class="badge badge-info">{{ 'SMS gateway accepted' if a.delivery_channel == 'sms' else 'Push accepted' }}</span>
+                <span class="badge badge-info">Delivered ({{ a.delivery_channel|upper }})</span>
               {% elif a.delivery_status == 'no_subscription' %}
-                <span class="badge badge-muted">Dashboard alert only</span>
+                <span class="badge badge-muted">Dashboard Only</span>
               {% else %}
                 <span class="badge badge-muted">{{ a.delivery_status|replace('_', ' ')|title }}</span>
               {% endif %}
@@ -95,7 +95,7 @@
   <!-- 4. Registered Elderly Members & Device Status -->
   <div class="card">
     <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem; flex-wrap: wrap; gap: 0.5rem;">
-      <h2 style="margin: 0;">Elderly People</h2>
+      <h2 style="margin: 0;">Family Members</h2>
       <a href="{{ url_for('caregiver.family_list') }}" class="btn btn-outline btn-sm">Manage All</a>
     </div>
 
@@ -115,7 +115,6 @@
               </div>
               <div class="member-meta" style="margin-top: 0.5rem;">
                 <span>{{ e.med_count }} active medicine{{ '' if e.med_count == 1 else 's' }}</span>
-                <span>{{ 'Basic phone · SMS' if e.device_type == 'basic_phone' else 'Smartphone' }}</span>
                 <span>Last active: {{ e.last_seen_display }}</span>
               </div>
             </div>
@@ -123,14 +122,14 @@
             <div class="btn-group">
               <a href="{{ url_for('caregiver.medicines_page', elderly_user_id=e.id) }}" class="btn btn-primary btn-sm">Medicines</a>
               <a href="{{ url_for('caregiver.contacts_page', elderly_user_id=e.id) }}" class="btn btn-outline btn-sm">Contacts</a>
-              {% if e.device_type != 'basic_phone' %}<a href="{{ url_for('caregiver.device_setup', elderly_user_id=e.id) }}" class="btn btn-outline btn-sm">Device Setup</a>{% else %}<span class="badge badge-info">Basic phone · SMS</span>{% endif %}
-              {% if e.device_type != 'basic_phone' %}<a href="{{ url_for('elder.elder_screen', elderly_user_id=e.id, token=e.token) }}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">Reminder Screen</a>{% endif %}
+              <a href="{{ url_for('caregiver.device_setup', elderly_user_id=e.id) }}" class="btn btn-outline btn-sm">Device Setup</a>
+              <a href="{{ url_for('elder.elder_screen', elderly_user_id=e.id, token=e.token) }}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">Elder Screen</a>
             </div>
           </div>
         {% endfor %}
       </div>
     {% else %}
-      <p class="subtitle">No elderly people added yet.</p>
+      <p class="subtitle">No family members added yet.</p>
     {% endif %}
   </div>
 
@@ -177,7 +176,7 @@
             <thead>
               <tr>
                 <th>Time</th>
-                <th>Elderly Person</th>
+                <th>Member</th>
                 <th>Medicine</th>
                 <th>Status</th>
               </tr>

@@ -302,7 +302,6 @@ def family_list():
 def _validate_elder_form(form) -> tuple[dict | None, str | None]:
     name = (form.get("name") or "").strip()
     phone, phone_err = normalize_phone(form.get("phone"))
-    device_type = (form.get("device_type") or "smartphone").strip()
     language = (form.get("language") or "en").strip()
     notes = (form.get("notes") or "").strip() or None
     age_raw = (form.get("age") or "").strip()
@@ -313,10 +312,6 @@ def _validate_elder_form(form) -> tuple[dict | None, str | None]:
         return None, phone_err
     if language not in ("en", "kn"):
         return None, "Language must be English or Kannada."
-    if device_type not in ("smartphone", "basic_phone"):
-        return None, "Select a valid device type."
-    if device_type == "basic_phone" and not phone:
-        return None, "A phone number is required for SMS reminders."
 
     try:
         age = parse_int(age_raw, "Age", 1, 130) if age_raw != "" else None
@@ -333,7 +328,6 @@ def _validate_elder_form(form) -> tuple[dict | None, str | None]:
         "name": name,
         "age": age,
         "phone": phone,
-        "device_type": device_type,
         "language": language,
         "notes": notes,
         "time_limit_minutes": time_limit,
@@ -360,18 +354,17 @@ def elderly_new():
             cur = conn.execute(
                 """
                 INSERT INTO elderly_users (
-                    caregiver_id, name, age, phone, device_type, language, notes,
+                    caregiver_id, name, age, phone, language, notes,
                     time_limit_minutes, repeat_interval_minutes, max_snoozes,
                     snooze_minutes, escalation_delay_minutes, smart_early_reminder,
                     token, last_seen, offline_alert_sent, created_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, 0, ?)
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, 0, ?)
                 """,
                 (
                     g.caregiver["id"],
                     data["name"],
                     data["age"],
                     data["phone"],
-                    data["device_type"],
                     data["language"],
                     data["notes"],
                     data["time_limit_minutes"],
@@ -411,7 +404,7 @@ def elderly_edit(elderly_user_id: int):
             conn.execute(
                 """
                 UPDATE elderly_users
-                SET name = ?, age = ?, phone = ?, device_type = ?, language = ?, notes = ?,
+                SET name = ?, age = ?, phone = ?, language = ?, notes = ?,
                     time_limit_minutes = ?, repeat_interval_minutes = ?,
                     max_snoozes = ?, snooze_minutes = ?, escalation_delay_minutes = ?,
                     smart_early_reminder = ?
@@ -421,7 +414,6 @@ def elderly_edit(elderly_user_id: int):
                     data["name"],
                     data["age"],
                     data["phone"],
-                    data["device_type"],
                     data["language"],
                     data["notes"],
                     data["time_limit_minutes"],

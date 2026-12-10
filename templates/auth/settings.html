@@ -1,3 +1,4 @@
+
 {% extends "base.html" %}
 {% block title %}Settings - MedicineMate{% endblock %}
 
@@ -5,81 +6,159 @@
 <div class="page-header">
   <div>
     <h1>Settings</h1>
-    <p class="subtitle">Manage profile, mobile number, and family alert devices.</p>
+    <p class="subtitle">Manage profile, mobile number, and caregiver alert devices.</p>
   </div>
   <a href="{{ url_for('caregiver.dashboard') }}" class="btn btn-secondary">Dashboard</a>
 </div>
 
 <div class="grid-2">
-  <div class="card">
-    <h2>Family Member Profile</h2>
-    <form method="post" action="{{ url_for('auth.settings') }}">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <input type="hidden" name="action" value="profile">
-      <div class="form-group">
-        <label for="name">Full Name</label>
-        <input type="text" id="name" name="name" class="form-control" value="{{ current_caregiver.name }}" required>
-      </div>
-      <div class="form-group">
-        <label for="email">Email</label>
-        <input type="email" id="email" class="form-control" value="{{ current_caregiver.email }}" disabled>
-      </div>
-      <div class="form-group">
-        <label for="phone">Mobile Number</label>
-        <input type="tel" id="phone" name="phone" class="form-control"
-               placeholder="9876543210 or +919876543210"
-               value="{{ current_caregiver.phone or '' }}">
-      </div>
-      <button type="submit" class="btn btn-primary">Save Profile</button>
-    </form>
 
-    <hr style="border: none; border-top: 1px solid var(--border); margin: 1.5rem 0;">
-
-    <h3>Change Password</h3>
-    <form method="post" action="{{ url_for('auth.settings') }}">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <input type="hidden" name="action" value="password">
-      <div class="form-group">
-        <label for="current_password">Current Password</label>
-        <input type="password" id="current_password" name="current_password" class="form-control" required>
-      </div>
-      <div class="form-grid">
-        <div class="form-group">
-          <label for="new_password">New Password</label>
-          <input type="password" id="new_password" name="new_password" class="form-control" minlength="6" required>
-        </div>
-        <div class="form-group">
-          <label for="confirm_password">Confirm New Password</label>
-          <input type="password" id="confirm_password" name="confirm_password" class="form-control" minlength="6" required>
-        </div>
-      </div>
-      <button type="submit" class="btn btn-outline">Update Password</button>
-    </form>
-  </div>
-
+  <!-- CAREGIVER PROFILE -->
   <div>
     <div class="card">
-      <h2>Family Alert Notifications</h2>
+      <h2>Caregiver Profile</h2>
+
+      <form method="post" action="{{ url_for('auth.settings') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="action" value="profile">
+
+        <div class="form-group">
+          <label for="name">Full Name</label>
+          <input type="text" id="name" name="name"
+                 class="form-control"
+                 value="{{ current_caregiver.name }}" required>
+        </div>
+
+        <div class="form-group">
+          <label for="email">Email</label>
+          <input type="email" id="email" class="form-control"
+                 value="{{ current_caregiver.email }}" disabled>
+        </div>
+
+        <div class="form-group">
+          <label for="phone">Mobile Number</label>
+          <input type="tel" id="phone" name="phone"
+                 class="form-control"
+                 placeholder="9876543210 or +919876543210"
+                 value="{{ current_caregiver.phone or '' }}">
+        </div>
+
+        <button type="submit" class="btn btn-primary">Save Profile</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- QR CODE AND NOTIFICATIONS -->
+  <div>
+
+    <!-- CAREGIVER QR CODE -->
+    <div class="card" id="mobile-link-card"
+         data-mobile-link-url="{{ url_for('auth.caregiver_mobile_link') }}"
+         data-csrf="{{ csrf_token() }}">
+
+      <h2>Open MedicineMate on Your Phone</h2>
+
+      <p class="subtitle" style="margin-bottom: 0.9rem;">
+        For family members / caregivers. Scan with your phone camera to open this same
+        MedicineMate app on your phone, already signed in as
+        <strong>{{ current_caregiver.name }}</strong>.
+        Not for the elderly person's device.
+      </p>
+
+      <div class="qr-panel">
+        <div class="qr-box" id="mobile-qr-box">
+          <img id="mobile-qr-img"
+               alt="QR code to open MedicineMate on your phone"
+               width="190" height="190" style="display: none;">
+
+          <div id="mobile-qr-placeholder" class="qr-placeholder">
+            Generating…
+          </div>
+        </div>
+
+        <div class="qr-panel-info">
+
+          <!-- Hidden timer retained for JavaScript compatibility -->
+          <div class="badge badge-info" id="mobile-qr-timer"
+               style="display: none;"></div>
+
+          <ol class="steps-list">
+            <li>Connect your phone to the <strong>same Wi-Fi</strong> as this computer.</li>
+            <li>Open the phone camera and scan this QR code.</li>
+            <li>Tap the link — the full app opens and you are signed in.</li>
+          </ol>
+
+          <div class="btn-group" style="margin-top: 0.6rem;">
+            <button type="button" class="btn btn-primary btn-sm"
+                    id="mobile-qr-refresh">
+              New QR Code
+            </button>
+          </div>
+
+        </div>
+      </div>
+
+      <p class="form-help" style="margin-top: 0.75rem;">
+        Each QR code works only once. Anyone who scans it gets access to your
+        account on that device, so only scan it with your own phone.
+        After it opens, use your browser menu &rarr;
+        <em>Add to Home screen</em> to keep it like an app.
+      </p>
+
+      <div class="form-help" id="mobile-qr-url"
+           style="word-break: break-all;"></div>
+
+      <div class="alert alert-warning" id="mobile-qr-warn"
+           style="display: none; margin-top: 0.75rem;">
+        This computer's Wi-Fi address could not be detected, so a phone cannot open this QR.
+        Set <code>BASE_URL</code> in <code>.env</code> to your network or HTTPS URL,
+        or open Settings using this computer's network address instead of
+        <code>127.0.0.1</code>.
+      </div>
+
+    </div>
+
+    <!-- CAREGIVER ALERT NOTIFICATIONS -->
+    <div class="card">
+      <h2>Caregiver Alert Notifications</h2>
+
       <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 1rem;">
+
         <span class="badge {{ 'badge-online' if push_subs|length > 0 else 'badge-warning' }}">
           {{ 'Browser Alerts Active (' ~ push_subs|length ~ ')' if push_subs|length > 0 else 'Browser Alerts Not Enabled' }}
         </span>
+
         <span class="badge {{ 'badge-online' if sms_configured else 'badge-muted' }}">
           {{ 'Optional SMS Gateway Connected' if sms_configured else 'Optional SMS Off' }}
         </span>
+
       </div>
 
       <div class="btn-group" style="margin-bottom: 0.75rem;">
+
         <button type="button" class="btn btn-primary"
-                onclick="enableCaregiverPush({{ vapid_public_key | tojson }}, {{ csrf_token() | tojson }})">
+                id="caregiver-push-enable"
+                data-vapid="{{ vapid_public_key | tojson | forceescape }}"
+                data-csrf="{{ csrf_token() }}"
+                onclick="enableCaregiverPush(this.dataset.vapid, this.dataset.csrf)">
           Enable Alerts on This Browser
         </button>
-        <form method="post" action="{{ url_for('auth.test_caregiver_alert') }}" style="display: inline;">
+
+        <form method="post"
+              action="{{ url_for('auth.test_caregiver_alert') }}"
+              style="display: inline;">
+
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-          <button type="submit" class="btn btn-outline">Send Test Alert</button>
+
+          <button type="submit" class="btn btn-outline">
+            Send Test Alert
+          </button>
         </form>
+
       </div>
-      <div id="caregiver-push-status" class="form-help" style="font-weight: 600;"></div>
+
+      <div id="caregiver-push-status" class="form-help"
+           style="font-weight: 600;"></div>
 
       {% if push_subs %}
         <div class="table-wrap" style="margin-top: 1rem;">
@@ -91,14 +170,18 @@
                 <th></th>
               </tr>
             </thead>
+
             <tbody>
               {% for s in push_subs %}
                 <tr>
                   <td>{{ s.device_label or 'Browser Device' }}</td>
                   <td>{{ format_dt(s.created_at) }}</td>
+
                   <td style="text-align: right;">
                     <button type="button" class="btn btn-danger btn-sm"
-                            onclick="removeCaregiverSubscription({{ s.id }}, {{ csrf_token() | tojson }})">
+                            data-subscription-id="{{ s.id }}"
+                            data-csrf="{{ csrf_token() }}"
+                            onclick="removeCaregiverSubscription(this.dataset.subscriptionId, this.dataset.csrf)">
                       Remove
                     </button>
                   </td>
@@ -108,10 +191,13 @@
           </table>
         </div>
       {% endif %}
+
     </div>
 
+    <!-- RECENT NOTIFICATION DELIVERIES -->
     <div class="card">
       <h2>Recent Notification Deliveries</h2>
+
       {% if deliveries %}
         <div class="table-wrap">
           <table>
@@ -123,14 +209,20 @@
                 <th>Status</th>
               </tr>
             </thead>
+
             <tbody>
               {% for d in deliveries %}
                 <tr>
                   <td>{{ format_dt(d.created_at) }}</td>
                   <td>{{ d.recipient_name }}</td>
-                  <td><span class="badge badge-muted">{{ d.channel|upper }}</span></td>
+
                   <td>
-                    <span class="badge {{ 'badge-online' if d.success else 'badge-warning' }}" title="{{ d.detail }}">
+                    <span class="badge badge-muted">{{ d.channel|upper }}</span>
+                  </td>
+
+                  <td>
+                    <span class="badge {{ 'badge-online' if d.success else 'badge-warning' }}"
+                          title="{{ d.detail }}">
                       {{ d.status_label }}
                     </span>
                   </td>
@@ -142,7 +234,13 @@
       {% else %}
         <p class="subtitle">No notifications sent yet.</p>
       {% endif %}
+
     </div>
+
   </div>
 </div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/settings_qr.js') }}"></script>
 {% endblock %}

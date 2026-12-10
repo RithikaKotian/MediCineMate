@@ -1,13 +1,13 @@
 {% extends "base.html" %}
-{% block title %}Elderly People - MedicineMate{% endblock %}
+{% block title %}Family Members - MedicineMate{% endblock %}
 
 {% block content %}
 <div class="page-header">
   <div>
-    <h1>Elderly People</h1>
+    <h1>Family Members</h1>
     <p class="subtitle">Elderly profiles, schedules, contacts, and device links.</p>
   </div>
-  <a href="{{ url_for('caregiver.elderly_new') }}" class="btn btn-primary">+ Add Elderly Person</a>
+  <a href="{{ url_for('caregiver.elderly_new') }}" class="btn btn-primary">+ Add Family Member</a>
 </div>
 
 {% if members %}
@@ -27,7 +27,7 @@
 
           <div class="member-meta" style="margin-top: 0.75rem;">
             <span>Medicines: <strong>{{ e.med_count }}</strong></span>
-            <span>Family Contacts: <strong>{{ e.contact_count }}</strong></span>
+            <span>Backup Contacts: <strong>{{ e.contact_count }}</strong></span>
           </div>
           <div class="subtitle" style="font-size: 0.83rem; margin-top: 0.35rem;">
             Last active: {{ e.last_seen_display }}
@@ -37,8 +37,8 @@
         <div class="btn-group">
           <a href="{{ url_for('caregiver.medicines_page', elderly_user_id=e.id) }}" class="btn btn-primary btn-sm">Medicines</a>
           <a href="{{ url_for('caregiver.contacts_page', elderly_user_id=e.id) }}" class="btn btn-outline btn-sm">Backup Contacts</a>
-          {% if e.device_type != 'basic_phone' %}<a href="{{ url_for('caregiver.device_setup', elderly_user_id=e.id) }}" class="btn btn-outline btn-sm">Device Setup</a>{% else %}<span class="badge badge-info">Basic phone · SMS</span>{% endif %}
-          {% if e.device_type != 'basic_phone' %}<a href="{{ url_for('elder.elder_screen', elderly_user_id=e.id, token=e.token) }}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">Reminder Screen</a>{% endif %}
+          <a href="{{ url_for('caregiver.device_setup', elderly_user_id=e.id) }}" class="btn btn-outline btn-sm">Device Setup</a>
+          <a href="{{ url_for('elder.elder_screen', elderly_user_id=e.id, token=e.token) }}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">Elder Screen</a>
           <a href="{{ url_for('caregiver.elderly_edit', elderly_user_id=e.id) }}" class="btn btn-outline btn-sm">Edit</a>
           <form method="post" action="{{ url_for('caregiver.elderly_delete', elderly_user_id=e.id) }}"
                 onsubmit="return confirm('Remove {{ e.name }} and all their schedules?');" style="display: inline;">
@@ -51,7 +51,7 @@
   </div>
 {% else %}
   <div class="card">
-    <p class="subtitle">No elderly people registered yet.</p>
+    <p class="subtitle">No family members registered yet.</p>
   </div>
 {% endif %}
 {% endblock %}

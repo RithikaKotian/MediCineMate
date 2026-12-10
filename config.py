@@ -1,7 +1,7 @@
 """Application configuration and timezone/datetime helpers for MedicineMate 2.0."""
 
 import os
-from datetime import datetime
+from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 from dotenv import load_dotenv
 
@@ -37,6 +37,11 @@ class Config:
     # Cookie security defaults
     SESSION_COOKIE_HTTPONLY = True
     SESSION_COOKIE_SAMESITE = "Lax"
+
+    # Phones linked through the caregiver QR stay signed in this long.
+    PERMANENT_SESSION_LIFETIME = timedelta(days=30)
+    # How long a caregiver "open on phone" QR code stays valid (single use).
+    MOBILE_LINK_TTL_MINUTES = 60
 
 
 def get_tz() -> ZoneInfo:

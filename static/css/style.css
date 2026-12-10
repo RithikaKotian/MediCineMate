@@ -726,3 +726,34 @@ th {
   .nav-links.open { display: flex; }
   .nav-inner { flex-wrap: wrap; }
 }
+
+/* Settings: QR panels */
+.qr-panel {
+  display: flex;
+  gap: 1.1rem;
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+.qr-panel-info { flex: 1 1 220px; min-width: 0; }
+.qr-panel .qr-box img { display: block; max-width: 100%; height: auto; }
+.qr-placeholder {
+  width: 190px;
+  height: 190px;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  display: flex;
+}
+.steps-list { margin: 0; padding-left: 1.1rem; font-size: 0.9rem; color: var(--text-muted); }
+.steps-list li { margin-bottom: 0.3rem; }
+@media (max-width: 480px) {
+  .qr-panel { justify-content: center; }
+}
+
+/* Phone: keep grid children and wide rows inside their cards */
+.grid-2 > *, .grid-3 > * { min-width: 0; }
+@media (max-width: 720px) {
+  .card form[style*="display: flex"] { flex-wrap: wrap; }
+  .card > div[style*="justify-content: space-between"] { flex-wrap: wrap; }
+}

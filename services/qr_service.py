@@ -42,3 +42,29 @@ def generate_qr_png_data_uri(url: str) -> str:
     img.save(buf, format="PNG")
     b64 = base64.b64encode(buf.getvalue()).decode("ascii")
     return f"data:image/png;base64,{b64}"
+
+
+def resolve_public_base_url(request_host_url: str, base_url: str) -> tuple[str, str | None, bool]:
+    """Pick a base URL that a phone can actually reach.
+
+    Returns ``(base_url, lan_ip, reachable)``. ``reachable`` is False when only a
+    localhost address is available (a phone cannot open that).
+
+    Order: a real BASE_URL from .env, then the address the page itself was opened
+    on (if not localhost), then this machine's Wi-Fi/LAN IP on the same port.
+    """
+    base = (base_url or "").rstrip("/")
+    if base and not is_localhost_url(base):
+        return base, None, True
+
+    host_url = (request_host_url or "").rstrip("/")
+    if host_url and not is_localhost_url(host_url):
+        return host_url, None, True
+
+    port = "5000"
+    if ":" in host_url.rsplit("/", 1)[-1]:
+        port = host_url.rsplit(":", 1)[-1]
+    lan_ip = detect_lan_ip()
+    if lan_ip:
+        return f"http://{lan_ip}:{port}", lan_ip, True
+    return host_url or base or "http://127.0.0.1:5000", None, False
