@@ -12,6 +12,7 @@ from models.queries import (
     compute_device_status,
     enrich_medicine_row,
 )
+
 from routes.helpers import (
     TIME_RE,
     login_required,
