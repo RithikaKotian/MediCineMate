@@ -20,7 +20,7 @@
       <div class="nav-links" id="nav-links">
         {% if current_caregiver %}
           <a href="{{ url_for('caregiver.dashboard') }}" class="{{ 'active' if request.endpoint == 'caregiver.dashboard' else '' }}">Dashboard</a>
-          <a href="{{ url_for('caregiver.family_list') }}" class="{{ 'active' if request.endpoint in ('caregiver.family_list', 'caregiver.elderly_new', 'caregiver.elderly_edit', 'caregiver.contacts_page', 'caregiver.device_setup') else '' }}">Elderly People</a>
+          <a href="{{ url_for('caregiver.family_list') }}" class="{{ 'active' if request.endpoint in ('caregiver.family_list', 'caregiver.elderly_new', 'caregiver.elderly_edit', 'caregiver.contacts_page', 'caregiver.device_setup') else '' }}">Family Members</a>
           <a href="{{ url_for('caregiver.medicines_page') }}" class="{{ 'active' if request.endpoint == 'caregiver.medicines_page' else '' }}">Medicines</a>
           <a href="{{ url_for('caregiver.history') }}" class="{{ 'active' if request.endpoint == 'caregiver.history' else '' }}">Reminder History</a>
           <a href="{{ url_for('caregiver.insights') }}" class="{{ 'active' if request.endpoint == 'caregiver.insights' else '' }}">Insights</a>

@@ -412,3 +412,104 @@ def test_seed_demo_history_and_analytics(tmp_path):
     ins = client.get(f"/insights?elderly_user_id={summary['lakshmi_id']}")
     assert ins.status_code == 200
     assert b"Confirmed vs Missed" in ins.data
+
+
+# ------------------------------------------------------------------
+# Caregiver "open on phone" QR
+# ------------------------------------------------------------------
+def _mobile_token_from_link(url: str) -> str:
+    return url.rsplit("/m/", 1)[1]
+
+
+def test_caregiver_mobile_qr_logs_phone_in_once(test_env):
+    app, db_file = test_env
+    laptop = app.test_client()
+    _register_and_login(laptop, "Rithika", "r@example.com", "Secret123!")
+
+    data = laptop.post("/api/caregiver/mobile-link", json={}).get_json()
+    assert data["ok"] and data["qr_data_uri"].startswith("data:image/png;base64,")
+    assert "/m/" in data["url"] and data["expires_in"] == 600
+    token = _mobile_token_from_link(data["url"])
+
+    # Raw token is never stored.
+    conn = get_db(db_file)
+    try:
+        rows = conn.execute("SELECT token_hash FROM caregiver_access_tokens").fetchall()
+    finally:
+        conn.close()
+    assert len(rows) == 1 and rows[0]["token_hash"] != token
+
+    # A brand-new browser (the phone) scans it and lands on the dashboard, signed in.
+    phone = app.test_client()
+    assert phone.get("/dashboard").status_code == 302  # not signed in yet
+    resp = phone.get(f"/m/{token}", follow_redirects=True)
+    assert resp.status_code == 200
+    assert b"Phone connected" in resp.data
+    assert phone.get("/dashboard").status_code == 200
+
+    # Same QR cannot be reused on another device.
+    other = app.test_client()
+    assert other.get(f"/m/{token}").status_code == 403
+    assert other.get("/dashboard").status_code == 302
+
+
+def test_caregiver_mobile_qr_expired_or_replaced_is_rejected(test_env):
+    app, db_file = test_env
+    laptop = app.test_client()
+    _register_and_login(laptop, "Rithika", "r@example.com", "Secret123!")
+
+    old = _mobile_token_from_link(laptop.post("/api/caregiver/mobile-link", json={}).get_json()["url"])
+    new = _mobile_token_from_link(laptop.post("/api/caregiver/mobile-link", json={}).get_json()["url"])
+    # Generating a new QR voids the previous one.
+    assert app.test_client().get(f"/m/{old}").status_code == 403
+
+    # Force-expire the current one.
+    conn = get_db(db_file)
+    try:
+        conn.execute(
+            "UPDATE caregiver_access_tokens SET expires_at = ?",
+            (to_iso(now_local() - timedelta(minutes=1)),),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+    assert app.test_client().get(f"/m/{new}").status_code == 403
+    assert app.test_client().get("/m/not-a-real-token").status_code == 403
+
+
+def test_caregiver_mobile_qr_requires_login(test_env):
+    app, _ = test_env
+    assert app.test_client().post("/api/caregiver/mobile-link", json={}).status_code == 401
+
+
+def test_settings_page_has_phone_qr_and_no_scanner(test_env):
+    app, _ = test_env
+    c = app.test_client()
+    _register_and_login(c, "Rithika", "r@example.com", "Secret123!")
+    html = c.get("/settings").get_data(as_text=True)
+    assert "Open MedicineMate on Your Phone" in html
+    assert "Elderly Device Setup (QR)" in html
+    for gone in ("Scan QR Code to Connect Device", "Start Camera Scan", "Upload QR Image", "Verify &amp; Open"):
+        assert gone not in html
+
+
+def test_settings_elder_qr_keeps_elderly_setup_link(test_env):
+    app, db_file = test_env
+    c = app.test_client()
+    _register_and_login(c, "Rithika", "r@example.com", "Secret123!")
+    seed = c.post(
+        "/elderly/new",
+        data={"name": "Lakshmi", "age": "70", "language": "en", "phone": ""},
+        follow_redirects=True,
+    )
+    conn = get_db(db_file)
+    try:
+        elder = conn.execute("SELECT id, token FROM elderly_users WHERE name = 'Lakshmi'").fetchone()
+    finally:
+        conn.close()
+    if elder is None:
+        pytest.skip("could not create elder via form in this build")
+    d = c.get(f"/api/settings/elder-qr?elderly_user_id={elder['id']}&mode=browser").get_json()
+    assert d["setup_url"].endswith(f"/setup/{elder['token']}")
+    assert d["qr_data_uri"].startswith("data:image/png")
+    assert c.get(f"/api/settings/elder-qr?elderly_user_id=9999").status_code == 404

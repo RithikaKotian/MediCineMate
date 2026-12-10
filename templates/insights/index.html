@@ -12,12 +12,12 @@
 
 {% if not elders %}
   <div class="card">
-    <p class="subtitle">Add an elderly person first to view reminder insights.</p>
+    <p class="subtitle">Add a family member first to view reminder insights.</p>
   </div>
 {% else %}
   <div class="card" style="padding: 0.9rem 1.25rem;">
     <form method="get" action="{{ url_for('caregiver.insights') }}" style="display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
-      <label for="elderly_user_id" style="font-weight: 600;">Elderly Person:</label>
+      <label for="elderly_user_id" style="font-weight: 600;">Family Member:</label>
       <select id="elderly_user_id" name="elderly_user_id" class="form-control" style="max-width: 280px;" onchange="this.form.submit()">
         {% for e in elders %}
           <option value="{{ e.id }}" {{ 'selected' if selected_elder and selected_elder.id == e.id else '' }}>{{ e.name }}</option>

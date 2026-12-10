@@ -1,12 +1,18 @@
 """Caregiver authentication, profile, password, and notification settings routes."""
 
+import hashlib
+import secrets
+from datetime import timedelta
+
 from flask import Blueprint, current_app, flash, g, jsonify, redirect, render_template, request, session, url_for
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from config import Config, android_sms_configured, now_local, to_iso, web_push_configured
+from config import Config, android_sms_configured, from_iso, now_local, to_iso, web_push_configured
 from database import get_db
-from routes.helpers import is_valid_email, login_required, normalize_phone
+from models.queries import compute_device_status
+from routes.helpers import is_valid_email, login_required, normalize_phone, require_owned_elder
 from services.alert_service import send_optional_sms, send_push_to_caregiver
+from services.qr_service import generate_qr_png_data_uri, resolve_public_base_url
 
 auth_bp = Blueprint("auth", __name__)
 
@@ -184,11 +190,32 @@ def settings():
             """,
             (g.caregiver["id"],),
         ).fetchall()
+        members = conn.execute(
+            """
+            SELECT e.id, e.name, e.last_seen,
+                   (SELECT COUNT(*) FROM push_subscriptions p
+                     WHERE p.owner_type = 'elderly' AND p.elderly_user_id = e.id) AS push_count
+            FROM elderly_users e
+            WHERE e.caregiver_id = ?
+            ORDER BY e.name ASC
+            """,
+            (g.caregiver["id"],),
+        ).fetchall()
     finally:
         conn.close()
 
+    members = [
+        {
+            "id": m["id"],
+            "name": m["name"],
+            "is_connected": compute_device_status(m["last_seen"], m["push_count"])["is_connected"],
+        }
+        for m in members
+    ]
+
     return render_template(
         "auth/settings.html",
+        members=members,
         push_subs=push_subs,
         deliveries=deliveries,
         vapid_public_key=Config.VAPID_PUBLIC_KEY,
@@ -287,3 +314,147 @@ def test_caregiver_alert():
     ok = push_res["sent"] > 0
     flash(" | ".join(parts), "success" if ok else "warning")
     return redirect(url_for("auth.settings"))
+
+
+# ------------------------------------------------------------------
+# Caregiver (family member) "Open on phone" QR  ->  full MedicineMate app
+# ------------------------------------------------------------------
+def _hash_token(token: str) -> str:
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+@auth_bp.route("/api/caregiver/mobile-link", methods=["POST"])
+@login_required
+def caregiver_mobile_link():
+    """Create a short-lived, single-use QR login link for the signed-in caregiver.
+
+    Only one link is active at a time: generating a new one voids the previous one.
+    """
+    ttl = int(current_app.config.get("MOBILE_LINK_TTL_MINUTES", 10))
+    now = now_local()
+    token = secrets.token_urlsafe(32)
+
+    conn = get_db(current_app.config["DATABASE_PATH"])
+    try:
+        # Void earlier unused links and tidy up old rows.
+        conn.execute(
+            "DELETE FROM caregiver_access_tokens WHERE caregiver_id = ? AND used_at IS NULL",
+            (g.caregiver["id"],),
+        )
+        conn.execute(
+            "DELETE FROM caregiver_access_tokens WHERE expires_at < ?",
+            (to_iso(now - timedelta(days=1)),),
+        )
+        conn.execute(
+            """
+            INSERT INTO caregiver_access_tokens (caregiver_id, token_hash, created_at, expires_at)
+            VALUES (?, ?, ?, ?)
+            """,
+            (g.caregiver["id"], _hash_token(token), to_iso(now), to_iso(now + timedelta(minutes=ttl))),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+    base, lan_ip, reachable = resolve_public_base_url(request.host_url, Config.BASE_URL)
+    url = f"{base}{url_for('auth.mobile_login', token=token)}"
+    return jsonify(
+        {
+            "ok": True,
+            "url": url,
+            "qr_data_uri": generate_qr_png_data_uri(url),
+            "expires_in": ttl * 60,
+            "base_url": base,
+            "reachable": reachable,
+        }
+    )
+
+
+@auth_bp.route("/m/<token>")
+def mobile_login(token: str):
+    """Landing page for the caregiver QR: signs this phone in and opens the app."""
+    now = now_local()
+    conn = get_db(current_app.config["DATABASE_PATH"])
+    try:
+        row = conn.execute(
+            "SELECT id, caregiver_id, expires_at, used_at FROM caregiver_access_tokens WHERE token_hash = ?",
+            (_hash_token(token),),
+        ).fetchone()
+        valid = bool(
+            row
+            and row["used_at"] is None
+            and from_iso(row["expires_at"]) is not None
+            and from_iso(row["expires_at"]) > now
+        )
+        if valid:
+            # Atomic single-use guard: only one request can flip used_at.
+            cur = conn.execute(
+                "UPDATE caregiver_access_tokens SET used_at = ?, used_device = ? WHERE id = ? AND used_at IS NULL",
+                (to_iso(now), (request.headers.get("User-Agent", "Phone") or "Phone")[:120], row["id"]),
+            )
+            conn.commit()
+            valid = cur.rowcount == 1
+    finally:
+        conn.close()
+
+    if not valid:
+        return (
+            render_template(
+                "errors/error.html",
+                code=403,
+                title="QR Code Expired",
+                message=(
+                    "This QR code has expired or was already used. On your laptop, open "
+                    "Settings and scan the fresh QR code shown under \u201cOpen MedicineMate on Your Phone\u201d."
+                ),
+            ),
+            403,
+        )
+
+    session.clear()
+    session["caregiver_id"] = row["caregiver_id"]
+    session.permanent = True
+    flash("Phone connected. You are signed in on this device.", "success")
+    return redirect(url_for("caregiver.dashboard"))
+
+
+# ------------------------------------------------------------------
+# Elderly device QR (unchanged logic from Device Setup, shown inside Settings)
+# ------------------------------------------------------------------
+@auth_bp.route("/api/settings/elder-qr")
+@login_required
+def settings_elder_qr():
+    elder = require_owned_elder(request.args.get("elderly_user_id", type=int) or 0)
+    mode = request.args.get("mode", "auto")
+
+    if mode == "browser":
+        base = request.host_url.rstrip("/")
+        reachable = True
+    else:
+        base, _lan, reachable = resolve_public_base_url("", Config.BASE_URL)
+
+    setup_url = f"{base}/setup/{elder['token']}"
+    conn = get_db(current_app.config["DATABASE_PATH"])
+    try:
+        push_count = conn.execute(
+            "SELECT COUNT(*) FROM push_subscriptions WHERE owner_type = 'elderly' AND elderly_user_id = ?",
+            (elder["id"],),
+        ).fetchone()[0]
+    finally:
+        conn.close()
+    dev = compute_device_status(elder["last_seen"], push_count)
+    return jsonify(
+        {
+            "id": elder["id"],
+            "name": elder["name"],
+            "setup_url": setup_url,
+            "qr_data_uri": generate_qr_png_data_uri(setup_url),
+            "reachable": reachable,
+            "base_url": base,
+            "setup_page_url": f"/setup/{elder['token']}",
+            "is_connected": dev["is_connected"],
+            "status_label": dev["status_label"],
+            "push_count": push_count,
+            "last_seen_display": dev["last_seen_display"],
+        }
+    )
