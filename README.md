@@ -4,19 +4,22 @@
 
 MedicineMate is a Flask + SQLite web application that helps elderly family members remember their medicines, and lets caregivers monitor adherence and respond when a reminder goes unconfirmed.
 
-## Table of Contents
-1. [Project Details]
-2. [Team Details]
-3. [Architecture Diagram]
-4. [Screenshots]
-5. [How to Run the Application]
-6. [Running Tests]
-7. [Project Structure]
+## 1. Team Details
 
+| Sl. No. | USN | Name |
+|:------:|-----|------|
+| 1 | 4SO24CB040 | Pratheek |
+| 2 | 4SO24CB041 | Raghavendra Devadiga |
+| 3 | 4SO24CB042 | Rahul K C |
+| 4 | 4SO24CB043 | Rithika Kotian |
+| 5 | 4SO24CB044 | Sakshi B |
+
+**Faculty Guide:** Vijetha U
 
 ---
 
-## 1. Project Details
+
+## 2. Project Details
 
 ### Problem Statement
 Elderly people often forget to take their medicines on time, and family members who live elsewhere have no easy way to know whether a dose was missed. MedicineMate closes this gap with a simple, large-button screen for the elderly person and a monitoring dashboard for the caregiver.
@@ -49,19 +52,7 @@ Elderly people often forget to take their medicines on time, and family members 
 
 ---
 
-## 2. Team Details
 
-| Sl. No. | USN | Name |
-|:------:|-----|------|
-| 1 | 4SO24CB040 | Pratheek |
-| 2 | 4SO24CB041 | Raghavendra Devadiga |
-| 3 | 4SO24CB042 | Rahul K C |
-| 4 | 4SO24CB043 | Rithika Kotian |
-| 5 | 4SO24CB044 | Sakshi B |
-
-**Faculty Guide:** Vijetha U
-
----
 
 ## 3. Architecture Diagram
 
