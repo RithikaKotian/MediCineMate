@@ -2,7 +2,7 @@
 
 **Smart Medicine Reminder & Elderly Care Management System**
 
-MedicineMate is a Flask + SQLite web application that helps elderly family members remember their medicines, and lets caregivers monitor adherence and respond when a reminder goes unconfirmed.
+MedicineMate  is a Flask + SQLite web application that helps elderly family members remember their medicines, and lets caregivers monitor adherence and respond when a reminder goes unconfirmed.
 
 ## 1. Team Details
 
